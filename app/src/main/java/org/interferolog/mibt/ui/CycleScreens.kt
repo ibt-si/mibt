@@ -70,6 +70,7 @@ import org.interferolog.mibt.content.JournalCanon
 import org.interferolog.mibt.content.POINT_C
 import org.interferolog.mibt.content.WeekCanon
 import org.interferolog.mibt.currentWeekNumber
+import org.interferolog.mibt.data.CalibrationAnswerEntity
 import org.interferolog.mibt.data.JournalUi
 import org.interferolog.mibt.moneyCurrency
 import org.interferolog.mibt.data.WeekAttemptEntity
@@ -512,11 +513,16 @@ fun WeekScreen(viewModel: JournalViewModel, number: Int, backStack: NavBackStack
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     var answers by remember(attempt?.id) {
-        mutableStateOf(
-            List(3) { index ->
-                ui.calibration.firstOrNull { it.attemptId == attempt?.id && it.questionIndex == index }?.text.orEmpty()
-            },
-        )
+        mutableStateOf(calibrationAnswersFor(ui.calibration, attempt?.id))
+    }
+    var answersEdited by remember(attempt?.id) { mutableStateOf(false) }
+    LaunchedEffect(attempt?.id, ui.calibration) {
+        if (!answersEdited) {
+            val loaded = calibrationAnswersFor(ui.calibration, attempt?.id)
+            if (loaded.any { it.isNotBlank() }) {
+                answers = loaded
+            }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -547,7 +553,10 @@ fun WeekScreen(viewModel: JournalViewModel, number: Int, backStack: NavBackStack
                 ui = ui,
                 tab = page,
                 answers = answers,
-                onAnswers = { answers = it },
+                onAnswers = {
+                    answersEdited = true
+                    answers = it
+                },
                 onTab = { target -> scope.launch { pagerState.animateScrollToPage(target) } },
             )
         }
@@ -666,22 +675,20 @@ private fun WeekTab(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { viewModel.confirmMarker(attempt.id) },
                         )
-                        CommitButton("Дальше по маршруту") { viewModel.advance(attempt) }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
-                        ) {
+                        if (attempt.markerConfirmed) {
+                            CommitButton("Дальше: калибровка") { onTab(4) }
+                        } else {
                             TonalButton(
-                                text = "К ответам",
-                                modifier = Modifier.weight(1f),
+                                text = "Дальше: калибровка",
+                                modifier = Modifier.fillMaxWidth(),
                                 onClick = { onTab(4) },
                             )
-                            OutlinedActionButton(
-                                text = "Повторить",
-                                modifier = Modifier.weight(1f),
-                                onClick = { viewModel.repeatWeek(attempt) },
-                            )
                         }
+                        OutlinedActionButton(
+                            text = "Повторить",
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.repeatWeek(attempt) },
+                        )
                         MetaText("Повторить неделю — это штатный режим.")
                     }
                 }
@@ -703,7 +710,26 @@ private fun WeekTab(
                         )
                     }
                 }
-                TonalButton("Вернуться к готовности", modifier = Modifier.fillMaxWidth()) { onTab(3) }
+                if (attempt != null) {
+                    SectionCard {
+                        if (!attempt.markerConfirmed) {
+                            MetaText("Маркер готовности ещё не подтверждён.")
+                            TonalButton(
+                                text = "Перейти к готовности",
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onTab(3) },
+                            )
+                        }
+                        if (filled < 3) {
+                            MetaText("Для перехода дальше нужны все три письменных ответа ($filled из 3).")
+                        }
+                        CommitButton(
+                            text = "Дальше по маршруту",
+                            enabled = attempt.markerConfirmed && filled == 3,
+                            onClick = { viewModel.advance(attempt, answers) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -769,12 +795,19 @@ private fun BlankLinks(
     }
 }
 
+private fun calibrationAnswersFor(
+    calibration: List<CalibrationAnswerEntity>,
+    attemptId: Long?,
+): List<String> = List(3) { index ->
+    calibration.firstOrNull { it.attemptId == attemptId && it.questionIndex == index }?.text.orEmpty()
+}
+
 private fun pathHint(tab: Int): String = when (tab) {
     0 -> "Сейчас шаги. Дальше — бланк."
     1 -> "Сейчас бланк. Дальше — расчёт."
     2 -> "Сейчас расчёт по формуле журнала. Дальше — критерий готовности."
-    3 -> "Сейчас критерий готовности. К следующей неделе нужны три письменных ответа и подтверждение маркера."
-    else -> "Сейчас Точка калибровки: три письменных ответа. Затем вернитесь к готовности и подтвердите маркер."
+    3 -> "Сейчас критерий готовности. Подтвердите маркер и перейдите к Точке калибровки."
+    else -> "Сейчас Точка калибровки: три письменных ответа, затем переход к следующей неделе."
 }
 
 internal fun routeReason(ui: JournalUi): String? {

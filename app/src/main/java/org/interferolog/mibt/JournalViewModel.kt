@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.interferolog.mibt.data.AdvanceResult
 import org.interferolog.mibt.data.ClusterPersonEntity
 import org.interferolog.mibt.data.CrisisMapEntity
 import org.interferolog.mibt.data.DebtEntity
@@ -92,14 +93,20 @@ class JournalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun advance(attempt: WeekAttemptEntity) {
+    fun advance(attempt: WeekAttemptEntity, answers: List<String>? = null) {
         val cycle = ui.value.cycle ?: return
         viewModelScope.launch {
-            val moved = repo.advance(cycle, attempt, System.currentTimeMillis())
-            _notice.value = if (moved) {
-                "Неделя завершена."
-            } else {
-                "Сначала три письменных ответа и подтверждение маркера."
+            val result = repo.advance(cycle, attempt, System.currentTimeMillis(), answers)
+            if (result is AdvanceResult.CycleCompleted) {
+                _priorFullCycle.value = repo.fullCycleAlreadyCompleted()
+            }
+            _notice.value = when (result) {
+                is AdvanceResult.NextWeek ->
+                    "Неделя ${result.completedWeek} завершена. Открыта неделя ${result.nextWeek}."
+                is AdvanceResult.CycleCompleted ->
+                    "Неделя ${result.completedWeek} завершена. Маршрут пройден."
+                AdvanceResult.Blocked ->
+                    "Сначала три письменных ответа и подтверждение маркера."
             }
         }
     }

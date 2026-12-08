@@ -60,6 +60,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -235,7 +236,8 @@ fun MibtNav(viewModel: JournalViewModel, openToken: Int, openTarget: String?) {
             "pointc" -> backStack.reveal(PointCRoute)
         }
     }
-    LaunchedEffect(top) {
+    val activeHomeWeek = if (top == HomeRoute) week else null
+    LaunchedEffect(top, activeHomeWeek) {
         fabMenuExpanded = false
         AnimationState(initialValue = topBarScrollBehavior.state.heightOffset).animateTo(
             targetValue = 0f,
@@ -496,7 +498,7 @@ fun MibtNav(viewModel: JournalViewModel, openToken: Int, openTarget: String?) {
                                 when {
                                     ui.cycle == null -> GuideScreen(onStartTest = { backStack.reveal(IntakeRoute) })
                                     week == null -> MaintenanceScreen(viewModel, backStack)
-                                    else -> WeekScreen(viewModel, week, backStack)
+                                    else -> key(week) { WeekScreen(viewModel, week, backStack) }
                                 }
                             }
                             entry<GuideRoute> {

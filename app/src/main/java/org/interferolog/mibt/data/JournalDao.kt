@@ -51,6 +51,9 @@ interface JournalDao {
     @Query("SELECT * FROM week_attempts WHERE cycleId = :cycleId")
     suspend fun attempts(cycleId: Long): List<WeekAttemptEntity>
 
+    @Query("SELECT * FROM week_attempts WHERE id = :id")
+    suspend fun attempt(id: Long): WeekAttemptEntity?
+
     @Query("UPDATE week_attempts SET status = 'REPEATED' WHERE id = :id")
     suspend fun markRepeated(id: Long)
 

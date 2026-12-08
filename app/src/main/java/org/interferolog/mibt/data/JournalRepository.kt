@@ -49,6 +49,12 @@ data class JournalUi(
     val fullCycleAlreadyCompleted: Boolean = false,
 )
 
+sealed interface AdvanceResult {
+    data object Blocked : AdvanceResult
+    data class NextWeek(val completedWeek: Int, val nextWeek: Int) : AdvanceResult
+    data class CycleCompleted(val completedWeek: Int) : AdvanceResult
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class JournalRepository(private val db: MibtDatabase) {
     private val dao = db.journal()
@@ -201,6 +207,12 @@ class JournalRepository(private val db: MibtDatabase) {
     }
 
     suspend fun saveCalibration(attemptId: Long, index: Int, text: String) {
+        db.withTransaction {
+            upsertCalibrationLocked(attemptId, index, text)
+        }
+    }
+
+    private suspend fun upsertCalibrationLocked(attemptId: Long, index: Int, text: String) {
         val existing = dao.calibration(attemptId).firstOrNull { it.questionIndex == index }
         if (existing == null) {
             dao.insertCalibration(CalibrationAnswerEntity(attemptId = attemptId, questionIndex = index, text = text))
@@ -226,17 +238,32 @@ class JournalRepository(private val db: MibtDatabase) {
         }
     }
 
-    suspend fun advance(cycle: CycleEntity, attempt: WeekAttemptEntity, now: Long): Boolean {
-        val answers = dao.calibration(attempt.id)
-        val written = (0..2).all { index -> answers.any { it.questionIndex == index && it.text.isNotBlank() } }
-        if (!attempt.markerConfirmed || !written) return false
+    suspend fun advance(
+        cycle: CycleEntity,
+        attempt: WeekAttemptEntity,
+        now: Long,
+        answers: List<String>? = null,
+    ): AdvanceResult =
         db.withTransaction {
-            dao.completeAttempt(attempt.id, now)
-            val order = cycle.weekOrder.split(",").map { it.toInt() }
-            val next = order.getOrNull(order.indexOf(attempt.weekNumber) + 1)
+            val current = dao.attempt(attempt.id) ?: return@withTransaction AdvanceResult.Blocked
+            if (current.status != "ACTIVE" || !current.markerConfirmed) {
+                return@withTransaction AdvanceResult.Blocked
+            }
+            answers?.take(3)?.forEachIndexed { index, text ->
+                upsertCalibrationLocked(current.id, index, text)
+            }
+            val stored = dao.calibration(current.id)
+            val written = (0..2).all { index -> stored.any { it.questionIndex == index && it.text.isNotBlank() } }
+            if (!written) return@withTransaction AdvanceResult.Blocked
+            val order = cycle.weekOrder.split(",").mapNotNull { it.toIntOrNull() }
+            val currentIndex = order.indexOf(current.weekNumber)
+            if (currentIndex < 0) return@withTransaction AdvanceResult.Blocked
+            dao.completeAttempt(current.id, now)
+            val next = order.getOrNull(currentIndex + 1)
             if (next == null) {
                 val full = cycle.routeKind == "BASIC" || cycle.routeKind == "EMERGENCY" || cycle.fullCycleCompleted
                 dao.completeCycle(cycle.id, now, full)
+                AdvanceResult.CycleCompleted(current.weekNumber)
             } else {
                 dao.insertAttempt(
                     WeekAttemptEntity(
@@ -247,10 +274,9 @@ class JournalRepository(private val db: MibtDatabase) {
                         startedAt = now,
                     ),
                 )
+                AdvanceResult.NextWeek(current.weekNumber, next)
             }
         }
-        return true
-    }
 
     suspend fun saveDiary(entry: PhaseDiaryEntryEntity) = dao.insertDiary(entry)
 
