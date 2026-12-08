@@ -11,8 +11,7 @@ bun install
 bun run dev                    # local dev server
 bun run test                   # Vitest unit & IndexedDB suite
 bun run check                  # svelte-check + TypeScript strict check
-bun run build                  # static SPA + PWA build to build/
-BASE_PATH=/mibt bun run build  # GitHub Pages subpath build
+bun run build                  # static SPA + PWA build to build/ (root base)
 bun run preview                # preview built bundle locally
 ```
 
