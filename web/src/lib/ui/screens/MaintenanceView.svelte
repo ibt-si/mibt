@@ -12,6 +12,7 @@
 	import ScreenColumn from '../components/ScreenColumn.svelte';
 	import SectionCard from '../components/SectionCard.svelte';
 	import SymbolIcon from '../icons/SymbolIcon.svelte';
+	import { m3Expand } from '../motion/transitions';
 	import { navigateTo } from '../navigation';
 
 	const HISTORY_LIMIT = 10;
@@ -76,7 +77,7 @@
 				</div>
 
 				{#if expanded}
-					<div class="rhythm-history">
+					<div class="rhythm-history" transition:m3Expand>
 						{#if history.length === 0}
 							<p class="m3-meta-text">Записей пока нет.</p>
 						{:else}
@@ -190,7 +191,8 @@
 
 	.chevron {
 		display: inline-flex;
-		transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized);
+		transition: transform var(--md-sys-motion-spring-fast-spatial-duration)
+			var(--md-sys-motion-spring-fast-spatial);
 	}
 
 	.chevron--open {

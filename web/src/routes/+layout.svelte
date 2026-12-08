@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
 	import { browser } from '$app/env';
+	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import '#lib/ui/theme/tokens.css';
@@ -9,6 +10,14 @@
 	import SelectableSymbolIcon from '#lib/ui/icons/SelectableSymbolIcon.svelte';
 	import SymbolIcon from '#lib/ui/icons/SymbolIcon.svelte';
 	import type { SymbolName } from '#lib/ui/icons/paths.ts';
+	import { classifyNavigation, hintBackNavigation } from '#lib/ui/motion/navigationTransition.ts';
+	import { prefersReducedMotion } from '#lib/ui/motion/springs.ts';
+	import {
+		m3FabMenuItem,
+		m3Fade,
+		m3ScaleFade,
+		m3Snackbar
+	} from '#lib/ui/motion/transitions.ts';
 	import {
 		appUrl,
 		isTopLevelRouteId,
@@ -148,6 +157,7 @@
 		if (browser && window.history.length > 1) {
 			window.history.back();
 		} else {
+			hintBackNavigation();
 			void navigateTo('/');
 		}
 	}
@@ -157,6 +167,54 @@
 			fabExpanded = false;
 		}
 	}
+
+	let fallbackEnter = $state(false);
+
+	onNavigate((navigation) => {
+		if (!browser) return;
+		if (prefersReducedMotion()) return;
+
+		// Skip custom view transition when the browser already ran a native
+		// predictive-back / swipe-back visual transition (Chrome Android, Safari).
+		if (
+			navigation.type === 'popstate' &&
+			(navigation.event as PopStateEvent & { hasUAVisualTransition?: boolean })
+				?.hasUAVisualTransition
+		) {
+			return;
+		}
+
+		const direction = classifyNavigation({
+			fromRouteId: navigation.from?.route.id ?? null,
+			toRouteId: navigation.to?.route.id ?? null,
+			fromPathname: navigation.from?.url.pathname ?? null,
+			toPathname: navigation.to?.url.pathname ?? null,
+			type: navigation.type,
+			delta: navigation.type === 'popstate' ? navigation.delta : null
+		});
+
+		if (direction === 'none') return;
+
+		if (typeof document.startViewTransition !== 'function') {
+			fallbackEnter = false;
+			requestAnimationFrame(() => {
+				fallbackEnter = true;
+			});
+			return;
+		}
+
+		document.documentElement.dataset.navTransition = direction;
+
+		return new Promise((resolve) => {
+			const transition = document.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+			transition.finished.finally(() => {
+				delete document.documentElement.dataset.navTransition;
+			});
+		});
+	});
 </script>
 
 <svelte:head>
@@ -215,7 +273,13 @@
 		<header class={['top-bar', scrolled && 'top-bar--scrolled']}>
 			<div class="top-bar__row">
 				{#if !isTopLevel && routeId !== null}
-					<button type="button" class="m3-icon-btn" aria-label="Назад" onclick={handleBack}>
+					<button
+						type="button"
+						class="m3-icon-btn"
+						aria-label="Назад"
+						onclick={handleBack}
+						transition:m3ScaleFade={{ start: 0.8 }}
+					>
 						<SymbolIcon name="ArrowBack" />
 					</button>
 				{/if}
@@ -230,6 +294,7 @@
 						href={appUrl('/guide')}
 						class="m3-icon-btn top-bar__action"
 						aria-label="Как пользоваться"
+						transition:m3ScaleFade={{ start: 0.8 }}
 					>
 						<SymbolIcon name="Info" />
 					</a>
@@ -244,7 +309,14 @@
 			</div>
 		</div>
 
-		<main class={['content-area', showBottomBar && 'content-area--with-bottom-bar']}>
+		<main
+			class={[
+				'content-area',
+				showBottomBar && 'content-area--with-bottom-bar',
+				fallbackEnter && 'content-area--fallback-enter'
+			]}
+			onanimationend={() => (fallbackEnter = false)}
+		>
 			{@render children()}
 		</main>
 	</div>
@@ -256,18 +328,23 @@
 		role="presentation"
 		aria-label="Закрыть быструю запись"
 		onclick={() => (fabExpanded = false)}
+		transition:m3Fade
 	></div>
 {/if}
 
 {#if showQuickCapture}
-	<div class={['fab-menu', showBottomBar && 'fab-menu--above-bar']}>
+	<div
+		class={['fab-menu', showBottomBar && 'fab-menu--above-bar']}
+		transition:m3ScaleFade={{ start: 0.75 }}
+	>
 		{#if fabExpanded}
 			<div class="fab-menu__items" role="menu" aria-label="Быстрая запись">
-				{#each QUICK_ITEMS as item (item.path)}
+				{#each QUICK_ITEMS as item, idx (item.path)}
 					<button
 						type="button"
 						role="menuitem"
 						class="fab-menu-item"
+						transition:m3FabMenuItem={{ index: idx, total: QUICK_ITEMS.length }}
 						onclick={() => {
 							fabExpanded = false;
 							void navigateTo(item.path);
@@ -286,7 +363,20 @@
 			aria-expanded={fabExpanded}
 			onclick={() => (fabExpanded = !fabExpanded)}
 		>
-			<SymbolIcon name={fabExpanded ? 'Close' : 'EditFilled'} />
+			<span class="fab-toggle__icon-stack" aria-hidden="true">
+				<span class={['fab-toggle__icon', !fabExpanded && 'fab-toggle__icon--visible']}>
+					<SymbolIcon name="EditFilled" />
+				</span>
+				<span
+					class={[
+						'fab-toggle__icon',
+						'fab-toggle__icon--close',
+						fabExpanded && 'fab-toggle__icon--visible'
+					]}
+				>
+					<SymbolIcon name="Close" />
+				</span>
+			</span>
 		</button>
 	</div>
 {/if}
@@ -296,6 +386,7 @@
 		class={['snackbar', showBottomBar && 'snackbar--above-bar', showQuickCapture && 'snackbar--above-fab']}
 		role="status"
 		aria-live="polite"
+		transition:m3Snackbar
 	>
 		<span class="m3-body-medium snackbar__text">{journal.notice}</span>
 		<button
@@ -347,7 +438,9 @@
 		flex-direction: column;
 		padding: var(--mibt-space-sm) var(--mibt-space-xs);
 		gap: var(--mibt-space-sm);
-		transition: width var(--md-sys-motion-duration-medium) var(--md-sys-motion-emphasized);
+		view-transition-name: nav-rail;
+		transition: width var(--md-sys-motion-spring-default-spatial-duration)
+			var(--md-sys-motion-spring-default-spatial);
 	}
 
 	.nav-rail--expanded {
@@ -379,7 +472,11 @@
 		border-radius: var(--md-sys-shape-corner-full);
 		color: var(--md-sys-color-on-surface-variant);
 		text-decoration: none;
-		transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard);
+		transition:
+			background-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects);
 	}
 
 	.rail-item--expanded {
@@ -415,6 +512,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		overflow-x: clip;
 	}
 
 	.top-bar {
@@ -423,7 +521,9 @@
 		z-index: 20;
 		height: 64px;
 		background-color: var(--md-sys-color-surface);
-		transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard);
+		view-transition-name: top-bar;
+		transition: background-color var(--md-sys-motion-spring-fast-effects-duration)
+			var(--md-sys-motion-spring-fast-effects);
 	}
 
 	.top-bar--scrolled {
@@ -443,12 +543,18 @@
 		min-width: 0;
 		padding: 0 var(--mibt-space-xs);
 		opacity: 0;
+		transform: translateY(6px);
 		pointer-events: none;
-		transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-standard);
+		transition:
+			opacity var(--md-sys-motion-spring-default-effects-duration)
+				var(--md-sys-motion-spring-default-effects),
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial);
 	}
 
 	.top-bar__collapsed-titles--visible {
 		opacity: 1;
+		transform: translateY(0);
 		pointer-events: auto;
 	}
 
@@ -475,6 +581,7 @@
 	.expanded-header__inner {
 		max-width: var(--mibt-max-readable-width);
 		margin: 0 auto;
+		view-transition-name: page-header;
 	}
 
 	@media (min-width: 600px) {
@@ -498,6 +605,23 @@
 		flex: 1;
 		display: flex;
 		flex-direction: column;
+		view-transition-name: page-content;
+	}
+
+	.content-area--fallback-enter {
+		animation: fallback-enter var(--md-sys-motion-spring-default-effects-duration)
+			var(--md-sys-motion-spring-default-effects) both;
+	}
+
+	@keyframes fallback-enter {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
 	}
 
 	.content-area--with-bottom-bar {
@@ -515,6 +639,7 @@
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);
 		padding: var(--mibt-space-xs) var(--mibt-space-xs) calc(var(--mibt-space-xs) + env(safe-area-inset-bottom, 0px));
+		view-transition-name: bottom-bar;
 	}
 
 	.bottom-item {
@@ -526,16 +651,35 @@
 		color: var(--md-sys-color-on-surface-variant);
 		min-height: 48px;
 		justify-content: center;
+		transition: color var(--md-sys-motion-spring-fast-effects-duration)
+			var(--md-sys-motion-spring-fast-effects);
 	}
 
 	.bottom-item__pill {
+		position: relative;
+		isolation: isolate;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		width: 56px;
 		height: 32px;
 		border-radius: var(--md-sys-shape-corner-full);
-		transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard);
+	}
+
+	.bottom-item__pill::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		background-color: var(--md-sys-color-secondary-container);
+		opacity: 0;
+		transform: scaleX(0.35);
+		transition:
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			opacity var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects);
 	}
 
 	.bottom-item--selected {
@@ -544,8 +688,12 @@
 	}
 
 	.bottom-item--selected .bottom-item__pill {
-		background-color: var(--md-sys-color-secondary-container);
 		color: var(--md-sys-color-on-secondary-container);
+	}
+
+	.bottom-item--selected .bottom-item__pill::before {
+		opacity: 1;
+		transform: scaleX(1);
 	}
 
 	.bottom-item__label {
@@ -571,6 +719,7 @@
 		flex-direction: column;
 		align-items: flex-end;
 		gap: var(--mibt-space-xs);
+		view-transition-name: fab-menu;
 	}
 
 	.fab-menu--above-bar {
@@ -596,6 +745,12 @@
 		color: var(--md-sys-color-on-primary-container);
 		cursor: pointer;
 		box-shadow: 0 2px 8px color-mix(in srgb, var(--md-sys-color-shadow) 18%, transparent);
+		transition: transform var(--md-sys-motion-spring-fast-spatial-duration)
+			var(--md-sys-motion-spring-fast-spatial);
+	}
+
+	.fab-menu-item:active {
+		transform: scale(0.97);
 	}
 
 	.fab-toggle {
@@ -611,14 +766,57 @@
 		cursor: pointer;
 		box-shadow: 0 3px 10px color-mix(in srgb, var(--md-sys-color-shadow) 20%, transparent);
 		transition:
-			background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard),
-			border-radius var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized);
+			background-color var(--md-sys-motion-spring-default-effects-duration)
+				var(--md-sys-motion-spring-default-effects),
+			color var(--md-sys-motion-spring-default-effects-duration)
+				var(--md-sys-motion-spring-default-effects),
+			border-radius var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial);
+	}
+
+	.fab-toggle:active {
+		transform: scale(0.94);
 	}
 
 	.fab-toggle--expanded {
 		background-color: var(--md-sys-color-primary);
 		color: var(--md-sys-color-on-primary);
 		border-radius: var(--md-sys-shape-corner-full);
+	}
+
+	.fab-toggle__icon-stack {
+		position: relative;
+		width: 24px;
+		height: 24px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.fab-toggle__icon {
+		position: absolute;
+		inset: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		opacity: 0;
+		transform: rotate(-90deg) scale(0.6);
+		transition:
+			opacity var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial);
+	}
+
+	.fab-toggle__icon--close {
+		transform: rotate(90deg) scale(0.6);
+	}
+
+	.fab-toggle__icon--visible {
+		opacity: 1;
+		transform: rotate(0deg) scale(1);
 	}
 
 	.snackbar {
@@ -637,6 +835,7 @@
 		justify-content: space-between;
 		gap: var(--mibt-space-sm);
 		box-shadow: 0 4px 12px color-mix(in srgb, var(--md-sys-color-shadow) 24%, transparent);
+		view-transition-name: snackbar;
 	}
 
 	.snackbar--above-bar {

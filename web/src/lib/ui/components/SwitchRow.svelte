@@ -58,8 +58,10 @@
 		position: relative;
 		flex-shrink: 0;
 		transition:
-			background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard),
-			border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard);
+			background-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			border-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects);
 	}
 
 	.m3-switch__thumb {
@@ -72,10 +74,19 @@
 		background-color: var(--md-sys-color-outline);
 		transform: translateY(-50%);
 		transition:
-			transform var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized),
-			width var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized),
-			height var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized),
-			background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard);
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			width var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			height var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			background-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects);
+	}
+
+	.switch-row:active:not(:disabled) .m3-switch__thumb {
+		width: 28px;
+		height: 28px;
 	}
 
 	.m3-switch--checked {
@@ -88,5 +99,11 @@
 		height: 24px;
 		transform: translate(16px, -50%);
 		background-color: var(--md-sys-color-on-primary);
+	}
+
+	.switch-row:active:not(:disabled) .m3-switch--checked .m3-switch__thumb {
+		width: 28px;
+		height: 28px;
+		transform: translate(14px, -50%);
 	}
 </style>

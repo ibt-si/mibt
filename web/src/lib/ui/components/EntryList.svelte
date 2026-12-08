@@ -1,7 +1,10 @@
 <!-- Copyright (C) 2026 Vadim N. Cherashev -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
+	import { flip } from 'svelte/animate';
 	import SymbolIcon from '../icons/SymbolIcon.svelte';
+	import { M3E_SPRINGS, prefersReducedMotion, springEasing } from '../motion/springs';
+	import { m3Dialog, m3Expand, m3Fade } from '../motion/transitions';
 	import SectionCard from './SectionCard.svelte';
 
 	export interface EntryLine {
@@ -40,38 +43,47 @@
 		<p class="m3-meta-text">Записей пока нет.</p>
 	{/if}
 	{#each entries as entry (entry.id)}
-		<SectionCard>
-			<div class="entry-row">
-				<div class="entry-row__fields">
-					{#each columns as label, idx (idx)}
-						<div class="entry-field">
-							<span class="m3-label-medium entry-field__label">{label}</span>
-							<span class="m3-body-large entry-field__cell">{entry.cells[idx] ?? '—'}</span>
-						</div>
-					{/each}
-				</div>
-				<div class="entry-row__actions">
-					{#if onEdit}
+		<div
+			class="entry-item"
+			animate:flip={{
+				duration: () => (prefersReducedMotion() ? 0 : M3E_SPRINGS.defaultSpatial.durationMs),
+				easing: springEasing('defaultSpatial')
+			}}
+			out:m3Expand={{ speed: 'fast' }}
+		>
+			<SectionCard>
+				<div class="entry-row">
+					<div class="entry-row__fields">
+						{#each columns as label, idx (idx)}
+							<div class="entry-field">
+								<span class="m3-label-medium entry-field__label">{label}</span>
+								<span class="m3-body-large entry-field__cell">{entry.cells[idx] ?? '—'}</span>
+							</div>
+						{/each}
+					</div>
+					<div class="entry-row__actions">
+						{#if onEdit}
+							<button
+								type="button"
+								class="m3-icon-btn"
+								aria-label="Править"
+								onclick={() => onEdit(entry.id)}
+							>
+								<SymbolIcon name="Edit" />
+							</button>
+						{/if}
 						<button
 							type="button"
-							class="m3-icon-btn"
-							aria-label="Править"
-							onclick={() => onEdit(entry.id)}
+							class="m3-icon-btn m3-icon-btn--error"
+							aria-label="Убрать запись"
+							onclick={() => (pendingId = entry.id)}
 						>
-							<SymbolIcon name="Edit" />
+							<SymbolIcon name="Delete" />
 						</button>
-					{/if}
-					<button
-						type="button"
-						class="m3-icon-btn m3-icon-btn--error"
-						aria-label="Убрать запись"
-						onclick={() => (pendingId = entry.id)}
-					>
-						<SymbolIcon name="Delete" />
-					</button>
+					</div>
 				</div>
-			</div>
-		</SectionCard>
+			</SectionCard>
+		</div>
 	{/each}
 </div>
 
@@ -80,6 +92,7 @@
 		class="dialog-scrim"
 		role="presentation"
 		onclick={() => (pendingId = null)}
+		transition:m3Fade
 	>
 		<div
 			bind:this={dialogEl}
@@ -92,6 +105,7 @@
 				if (e.key === 'Escape') pendingId = null;
 			}}
 			tabindex="-1"
+			transition:m3Dialog
 		>
 			<h2 id="delete-dialog-title" class="m3-headline-small-emphasized">Убрать запись?</h2>
 			<p class="m3-body-medium dialog-body">Строка исчезнет из журнала.</p>
@@ -120,6 +134,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--mibt-space-sm-compact);
+		width: 100%;
+	}
+
+	.entry-item {
 		width: 100%;
 	}
 

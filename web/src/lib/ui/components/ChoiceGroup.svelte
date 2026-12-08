@@ -45,8 +45,18 @@
 		font-size: 0.875rem;
 		font-weight: 500;
 		transition:
-			background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard),
-			border-radius var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized);
+			background-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			border-radius var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial);
+	}
+
+	.choice-btn:active {
+		transform: scale(0.97);
 	}
 
 	.choice-btn:first-child {

@@ -43,14 +43,27 @@
 		font-weight: 500;
 		cursor: pointer;
 		transition:
-			background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard),
-			border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-standard);
+			background-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			border-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			border-radius var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial);
+	}
+
+	.m3-chip:active {
+		transform: scale(0.96);
 	}
 
 	.m3-chip--selected {
 		background-color: var(--md-sys-color-secondary-container);
 		color: var(--md-sys-color-on-secondary-container);
 		border-color: transparent;
+		border-radius: var(--md-sys-shape-corner-full);
 		font-weight: 600;
 	}
 </style>

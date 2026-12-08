@@ -182,6 +182,23 @@
 		border: 2px solid var(--md-sys-color-outline);
 		flex-shrink: 0;
 		position: relative;
+		transition: border-color var(--md-sys-motion-spring-fast-effects-duration)
+			var(--md-sys-motion-spring-fast-effects);
+	}
+
+	.radio-dot::after {
+		content: '';
+		position: absolute;
+		inset: 3px;
+		border-radius: 50%;
+		background-color: var(--md-sys-color-primary);
+		transform: scale(0);
+		opacity: 0;
+		transition:
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			opacity var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects);
 	}
 
 	.radio-dot--checked {
@@ -189,10 +206,7 @@
 	}
 
 	.radio-dot--checked::after {
-		content: '';
-		position: absolute;
-		inset: 3px;
-		border-radius: 50%;
-		background-color: var(--md-sys-color-primary);
+		transform: scale(1);
+		opacity: 1;
 	}
 </style>

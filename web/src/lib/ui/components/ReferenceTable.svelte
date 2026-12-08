@@ -3,6 +3,7 @@
 <script lang="ts">
 	import type { ReferenceTable as ReferenceTableData } from '../../content/blanks';
 	import SymbolIcon from '../icons/SymbolIcon.svelte';
+	import { m3Expand } from '../motion/transitions';
 	import SectionCard from './SectionCard.svelte';
 
 	interface Props {
@@ -28,7 +29,7 @@
 	</button>
 
 	{#if expanded}
-		<div class="ref-table__rows">
+		<div class="ref-table__rows" transition:m3Expand>
 			{#each table.rows as row, rowIdx (rowIdx)}
 				<SectionCard>
 					{#each table.header as col, colIdx (colIdx)}
@@ -72,7 +73,8 @@
 
 	.ref-table__chevron {
 		display: inline-flex;
-		transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized);
+		transition: transform var(--md-sys-motion-spring-fast-spatial-duration)
+			var(--md-sys-motion-spring-fast-spatial);
 	}
 
 	.ref-table__chevron--open {

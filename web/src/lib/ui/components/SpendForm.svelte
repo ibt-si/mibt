@@ -3,6 +3,7 @@
 <script lang="ts">
 	import { parseMoney } from '../../domain/money';
 	import { journal } from '../../state/journal.svelte';
+	import { m3Expand } from '../motion/transitions';
 	import Field from './Field.svelte';
 	import SectionCard from './SectionCard.svelte';
 
@@ -104,17 +105,19 @@
 </button>
 
 {#if askMirror}
-	<SectionCard tone="tertiary">
-		<p class="m3-body-text">
-			Трата в Шум открывает зеркальный счёт на ту же сумму в Рост. Если двойной цены сейчас нет, покупка не записывается.
-		</p>
-		<button type="button" class="m3-btn m3-btn--filled m3-btn--full" onclick={handleMirrorConfirm}>
-			Перевести столько же
-		</button>
-		<button type="button" class="m3-btn m3-btn--outlined m3-btn--full" onclick={handleMirrorDecline}>
-			Покупки не будет
-		</button>
-	</SectionCard>
+	<div class="mirror-prompt" transition:m3Expand>
+		<SectionCard tone="tertiary">
+			<p class="m3-body-text">
+				Трата в Шум открывает зеркальный счёт на ту же сумму в Рост. Если двойной цены сейчас нет, покупка не записывается.
+			</p>
+			<button type="button" class="m3-btn m3-btn--filled m3-btn--full" onclick={handleMirrorConfirm}>
+				Перевести столько же
+			</button>
+			<button type="button" class="m3-btn m3-btn--outlined m3-btn--full" onclick={handleMirrorDecline}>
+				Покупки не будет
+			</button>
+		</SectionCard>
+	</div>
 {/if}
 
 <style>
@@ -131,6 +134,10 @@
 		gap: var(--mibt-space-xs);
 	}
 
+	.mirror-prompt {
+		width: 100%;
+	}
+
 	.node-chip {
 		min-height: 40px;
 		padding: 0 var(--mibt-space-sm-compact);
@@ -144,12 +151,28 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		transition:
+			background-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			border-color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			color var(--md-sys-motion-spring-fast-effects-duration)
+				var(--md-sys-motion-spring-fast-effects),
+			border-radius var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial),
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial);
+	}
+
+	.node-chip:active {
+		transform: scale(0.97);
 	}
 
 	.node-chip--selected {
 		background-color: var(--md-sys-color-secondary-container);
 		color: var(--md-sys-color-on-secondary-container);
 		border-color: transparent;
+		border-radius: var(--md-sys-shape-corner-full);
 		font-weight: 600;
 	}
 </style>

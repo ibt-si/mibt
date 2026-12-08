@@ -53,10 +53,12 @@
 		position: absolute;
 		inset: 0;
 		opacity: 0;
-		transform: scale(0.92);
+		transform: scale(0.85);
 		transition:
-			opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-standard),
-			transform var(--md-sys-motion-duration-short) var(--md-sys-motion-emphasized);
+			opacity var(--md-sys-motion-spring-default-effects-duration)
+				var(--md-sys-motion-spring-default-effects),
+			transform var(--md-sys-motion-spring-fast-spatial-duration)
+				var(--md-sys-motion-spring-fast-spatial);
 	}
 
 	.symbol-layer--visible {
