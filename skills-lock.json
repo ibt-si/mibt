@@ -49,11 +49,25 @@
       "source": "android/skills",
       "sourceType": "github"
     },
+    "bun-sveltekit": {
+      "commit": "14966c3024f48eea0386eb970b230ea0f4bebd33",
+      "computedHash": "8b0760f6693e2474b5c38c5f333bffb397219f7cd329a215ec493c47b6203841",
+      "skillPath": "plugins/bun/skills/bun-sveltekit/SKILL.md",
+      "source": "secondsky/claude-skills",
+      "sourceType": "github"
+    },
     "compose-state-and-effects": {
       "commit": "6ad5df4e34f5db8ee9602693d2617dfa628103ba",
       "computedHash": "014876335d01bf3f04966a1d9e1e955cfb0eeb76985a6e0821f416aa405d674b",
       "skillPath": "skills/compose-state-and-effects/SKILL.md",
       "source": "chrisbanes/skills",
+      "sourceType": "github"
+    },
+    "dexiejs": {
+      "commit": "2231a878013d3322e5768167cfd6dfce65fde1df",
+      "computedHash": "a0d76ca5edbd1a9e5fa49b11d8077782149b1f691300091d091010678b5b7252",
+      "skillPath": "dexiejs/SKILL.md",
+      "source": "devfirexyz/skills",
       "sourceType": "github"
     },
     "edge-to-edge": {
@@ -112,6 +126,13 @@
       "source": "android/skills",
       "sourceType": "github"
     },
+    "progressive-web-app": {
+      "commit": "14966c3024f48eea0386eb970b230ea0f4bebd33",
+      "computedHash": "60841fe71b9bddd75aac3dc479d8248a9f5d57c23875f7eb7ab4e1abff5b9cc7",
+      "skillPath": "plugins/progressive-web-app/skills/progressive-web-app/SKILL.md",
+      "source": "secondsky/claude-skills",
+      "sourceType": "github"
+    },
     "r8-analyzer": {
       "commit": "3b5552aefa4cdf0fe5996a002ff4dea7f0e14fe9",
       "computedHash": "03372fba218bfe4facc6672e2a866d08da686020749aed64142bd6b152f80a5b",
@@ -119,11 +140,60 @@
       "source": "android/skills",
       "sourceType": "github"
     },
+    "svelte-code-writer": {
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "computedHash": "8eccb2e23091d482aeaca1c95db6c5aa34d055ac2d0c9797efbbecbe5a8e4fd0",
+      "skillPath": "tools/skills/svelte-code-writer/SKILL.md",
+      "source": "sveltejs/ai-tools",
+      "sourceType": "github"
+    },
+    "svelte-core-bestpractices": {
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "computedHash": "32070b91f54f92dba3f6e1739d82bf944c14e7a4a75cfe609a59bf1117c34338",
+      "skillPath": "tools/skills/svelte-core-bestpractices/SKILL.md",
+      "source": "sveltejs/ai-tools",
+      "sourceType": "github"
+    },
+    "svelte-deployment": {
+      "commit": "5fe49891cf19b451c846ed613712c4d9545dd24f",
+      "computedHash": "6a2fbc12add6159252628437d4339b761d84c56507b23fd74920002113dfa854",
+      "skillPath": "plugins/svelte-skills/skills/svelte-deployment/SKILL.md",
+      "source": "spences10/svelte-skills-kit",
+      "sourceType": "github"
+    },
+    "svelte-styling": {
+      "commit": "5fe49891cf19b451c846ed613712c4d9545dd24f",
+      "computedHash": "7aa130c64f454b33d7879523986049a51056df29a210e2480483bb9458c51dd4",
+      "skillPath": "plugins/svelte-skills/skills/svelte-styling/SKILL.md",
+      "source": "spences10/svelte-skills-kit",
+      "sourceType": "github"
+    },
+    "sveltekit-structure": {
+      "commit": "5fe49891cf19b451c846ed613712c4d9545dd24f",
+      "computedHash": "7d82bc73da1f75949e6ff18519bc9a00457dffbbbc79ad859ed23960423c84dd",
+      "skillPath": "plugins/svelte-skills/skills/sveltekit-structure/SKILL.md",
+      "source": "spences10/svelte-skills-kit",
+      "sourceType": "github"
+    },
     "testing-setup": {
       "commit": "3b5552aefa4cdf0fe5996a002ff4dea7f0e14fe9",
       "computedHash": "f60401e3bdc4d03315fa44f0f15325892b6dbbaba9128a755fd706324b381fde",
       "skillPath": "testing/testing-setup/SKILL.md",
       "source": "android/skills",
+      "sourceType": "github"
+    },
+    "vite": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "db9eea82d8bf6ce0f60a4a1d94a626c718df7d97160b5f1d5b150647e0c401b3",
+      "skillPath": "skills/vite/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
       "sourceType": "github"
     }
   },

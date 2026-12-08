@@ -8,3 +8,7 @@ captures/
 *.apk
 *.aab
 keystore.properties
+web/node_modules/
+web/.svelte-kit/
+web/.vite/
+web/coverage/

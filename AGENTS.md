@@ -23,11 +23,11 @@ Run from the repo root:
 
 ## UI — Material 3 Expressive (strict)
 
-- `ui/theme/MibtTheme.kt` wraps everything in `MaterialExpressiveTheme` with `MotionScheme.expressive()`; dynamic color on Android 12+ (API 31+), otherwise `expressiveLightColorScheme()` / `expressiveDarkColorScheme()`.
+- `ui/theme/MibtTheme.kt` wraps everything in `MaterialExpressiveTheme` with `MotionScheme.expressive()`; dynamic color on Android 12+ (API 31+), otherwise the Material Theme Builder palette in `ui/theme/FallbackTheme.kt` (`fallbackColorScheme()`), which is also used by the Glance widget's `fallbackScheme()`.
 - Use `MaterialTheme.colorScheme` and `MaterialTheme.typography` tokens, including Emphasized roles (`titleLargeEmphasized`, `headlineSmallEmphasized`, `labelLargeEmphasized`). Reuse shared composables in `ui/Fields.kt`.
 - Expressive components (`LargeFlexibleTopAppBar`, `FloatingActionButtonMenu`, `ToggleFloatingActionButton`) require `@OptIn(ExperimentalMaterial3ExpressiveApi::class)`.
 - Iconography uses **Material Symbols Rounded** (`ui/icons/Symbols.kt` + `SelectableSymbolIcon.kt`), not `material-icons-extended`. Manage symbols via `tools/icons.txt` + `python3 tools/fetch_symbols.py`, and rebuild the selectable `FILL`-axis subset font (`res/font/material_symbols_fill.ttf`) via `python3 tools/build_symbols_font.py`.
-- Do not hardcode colors or spacing; take them from existing M3E tokens/logic. The only intentional raw colors are the four on-container overrides in `MibtTheme.kt` (mirroring Material 3 1.5's on-container tone shifts).
+- Do not hardcode colors or spacing; take them from existing M3E tokens/logic. The only intentional raw colors are the generated palette in `ui/theme/FallbackTheme.kt`, used when Material You is unavailable.
 
 ## Architecture map
 

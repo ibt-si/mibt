@@ -1,0 +1,53 @@
+{
+	"id": "./",
+	"name": "MiBT — Бортовой журнал",
+	"short_name": "log",
+	"description": "Локальный бортовой журнал без сервера и телеметрии.",
+	"lang": "ru",
+	"start_url": "./",
+	"scope": "./",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#F6FBF3",
+	"theme_color": "#F6FBF3",
+	"icons": [
+		{
+			"src": "icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "icon-512-maskable.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	],
+	"shortcuts": [
+		{
+			"name": "Пауза 3 секунды",
+			"short_name": "Пауза",
+			"url": "./?open=pause",
+			"icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+		},
+		{
+			"name": "Быстрая запись траты",
+			"short_name": "Трата",
+			"url": "./?open=quick-spend",
+			"icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+		},
+		{
+			"name": "Точка C",
+			"short_name": "Точка C",
+			"url": "./?open=pointc",
+			"icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+		}
+	]
+}
