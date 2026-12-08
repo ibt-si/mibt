@@ -3,64 +3,72 @@
 
 package org.interferolog.mibt.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerDialogDefaults
+import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -70,23 +78,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.window.core.layout.WindowSizeClass
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import org.interferolog.mibt.domain.CurrencyChoice
+import org.interferolog.mibt.ui.icons.Symbols
+import org.interferolog.mibt.ui.theme.MibtLayout
+import org.interferolog.mibt.ui.theme.MibtSpacing
 
-val LocalBottomClearance = compositionLocalOf { 16.dp }
+val LocalBottomClearance = compositionLocalOf { MibtSpacing.sm }
 
 /** Currency of the cycle currently on screen; new cycles use the value from settings. */
 val LocalMoneyCurrency = compositionLocalOf<CurrencyChoice> { CurrencyChoice.RUB }
+
+/** True inside tinted containers (Primary/Secondary/Tertiary/Error) so secondary copy keeps paired contrast. */
+private val LocalIsTonalContainer = compositionLocalOf { false }
 
 @Composable
 fun moneyCurrency(): CurrencyChoice = LocalMoneyCurrency.current
@@ -98,8 +117,13 @@ fun ScreenColumn(
     clearFab: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val margin = if (LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp
-    val bottomPadding = if (clearFab) LocalBottomClearance.current else 16.dp
+    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    val margin = if (windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)) {
+        MibtLayout.expandedMargin
+    } else {
+        MibtLayout.compactMargin
+    }
+    val bottomPadding = if (clearFab) LocalBottomClearance.current else MibtSpacing.sm
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -109,12 +133,12 @@ fun ScreenColumn(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 640.dp)
+                .widthIn(max = MibtLayout.maxReadableWidth)
                 .verticalScroll(scrollState)
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .padding(horizontal = margin)
-                .padding(top = 12.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(top = MibtSpacing.smCompact, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
             content = content,
         )
     }
@@ -125,7 +149,9 @@ fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleLargeEmphasized,
-        modifier = Modifier.padding(top = 12.dp),
+        modifier = Modifier
+            .padding(top = MibtSpacing.smCompact)
+            .semantics { heading() },
     )
 }
 
@@ -134,10 +160,14 @@ fun SectionHeader(title: String, subtitle: String? = null) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(top = MibtSpacing.smCompact),
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.xxs),
     ) {
-        Text(title, style = MaterialTheme.typography.titleLargeEmphasized)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLargeEmphasized,
+            modifier = Modifier.semantics { heading() },
+        )
         if (!subtitle.isNullOrBlank()) {
             MetaText(subtitle)
         }
@@ -187,24 +217,12 @@ fun MetaText(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (LocalIsTonalContainer.current) {
+            LocalContentColor.current
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
     )
-}
-
-@Composable
-fun HeroNumber(value: String, caption: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            value,
-            style = MaterialTheme.typography.displaySmallEmphasized,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            caption,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 enum class CardTone { Surface, Primary, Secondary, Tertiary, Error }
@@ -222,6 +240,18 @@ fun toneColors(tone: CardTone): Pair<Color, Color> {
 }
 
 @Composable
+fun solidToneColors(tone: CardTone): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    return when (tone) {
+        CardTone.Surface -> scheme.surfaceContainerHighest to scheme.onSurface
+        CardTone.Primary -> scheme.primary to scheme.onPrimary
+        CardTone.Secondary -> scheme.secondary to scheme.onSecondary
+        CardTone.Tertiary -> scheme.tertiary to scheme.onTertiary
+        CardTone.Error -> scheme.error to scheme.onError
+    }
+}
+
+@Composable
 fun QuietCard(text: String, tone: CardTone = CardTone.Surface) {
     val (background, foreground) = toneColors(tone)
     Surface(
@@ -230,13 +260,73 @@ fun QuietCard(text: String, tone: CardTone = CardTone.Surface) {
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
+        CompositionLocalProvider(LocalIsTonalContainer provides (tone != CardTone.Surface)) {
+            Text(
+                text,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MibtSpacing.sm),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+    }
+}
+
+@Composable
+fun OutlinedNote(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.surface,
+        contentColor = scheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        border = CardDefaults.outlinedCardBorder(),
+        modifier = modifier.fillMaxWidth(),
+    ) {
         Text(
-            text,
+            text = text,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            style = MaterialTheme.typography.bodyLarge,
+                .padding(MibtSpacing.sm),
+            style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+@Composable
+fun AccentCallout(
+    text: String,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(MibtSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(MibtSpacing.xxs)
+                    .fillMaxHeight()
+                    .background(scheme.primary, CircleShape),
+            )
+            Text(
+                text = text,
+                style = if (emphasized) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -253,13 +343,15 @@ fun SectionCard(
         shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
+        CompositionLocalProvider(LocalIsTonalContainer provides (tone != CardTone.Surface)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MibtSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
+                content = content,
+            )
+        }
     }
 }
 
@@ -277,80 +369,108 @@ fun MetricCard(
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(value, style = MaterialTheme.typography.displaySmallEmphasized)
-            Text(caption, style = MaterialTheme.typography.titleMedium)
-            if (!status.isNullOrBlank()) {
-                Text(
-                    status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+        CompositionLocalProvider(LocalIsTonalContainer provides (tone != CardTone.Surface)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MibtSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(MibtSpacing.xxs),
+            ) {
+                Text(value, style = MaterialTheme.typography.displaySmallEmphasized)
+                Text(caption, style = MaterialTheme.typography.titleMedium)
+                if (!status.isNullOrBlank()) {
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = MibtSpacing.xxs),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun ToneBadge(text: String, tone: CardTone) {
-    val (background, foreground) = toneColors(tone)
+fun ToneBadge(text: String, tone: CardTone, emphasized: Boolean = false) {
+    val (background, foreground) = if (emphasized) solidToneColors(tone) else toneColors(tone)
     Surface(
         color = background,
         contentColor = foreground,
-        shape = MaterialTheme.shapes.small,
+        shape = CircleShape,
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = MibtSpacing.smCompact, vertical = MibtSpacing.xxs),
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SegmentedGroup(
     count: Int,
     modifier: Modifier = Modifier,
-    itemContent: @Composable (index: Int, shape: Shape) -> Unit,
+    itemContent: @Composable (index: Int, shapes: ListItemShapes) -> Unit,
 ) {
     if (count <= 0) return
-    val outer = 20.dp
-    val inner = 4.dp
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         repeat(count) { index ->
-            val shape = when {
-                count == 1 -> RoundedCornerShape(outer)
-                index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
-                index == count - 1 -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
-                else -> RoundedCornerShape(inner)
-            }
-            itemContent(index, shape)
+            itemContent(index, ListItemDefaults.segmentedShapes(index = index, count = count))
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChoiceGroup(
     options: List<Pair<String, String>>,
     selected: String,
     onSelect: (String) -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
         options.forEachIndexed { index, (id, label) ->
-            SegmentedButton(
-                selected = selected == id,
-                onClick = { onSelect(id) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                label = { Text(label, maxLines = 1) },
-            )
+            val checked = selected == id
+            val shapes = when {
+                options.size == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
+                index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                index == options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            ToggleButton(
+                checked = checked,
+                onCheckedChange = { onSelect(id) },
+                shapes = shapes,
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurface,
+                    checkedContainerColor = scheme.secondaryContainer,
+                    checkedContentColor = scheme.onSecondaryContainer,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { role = Role.RadioButton },
+            ) {
+                Text(
+                    label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = if (checked) {
+                        MaterialTheme.typography.labelLargeEmphasized
+                    } else {
+                        MaterialTheme.typography.labelLarge
+                    },
+                )
+            }
         }
     }
 }
@@ -364,7 +484,7 @@ fun ActionGroup(
     if (stacked || options.any { it.first.length > 18 }) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
         ) {
             options.forEachIndexed { index, (label, action) ->
                 if (index == 0) {
@@ -382,7 +502,7 @@ fun ActionGroup(
     } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
         ) {
             options.forEachIndexed { index, (label, action) ->
                 if (index == 0) {
@@ -412,14 +532,16 @@ fun ChoiceChips(
     onSelect: (String) -> Unit,
 ) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
     ) {
         options.forEach { (id, label) ->
             FilterChip(
                 selected = selected == id,
                 onClick = { onSelect(id) },
                 label = { Text(label) },
+                modifier = Modifier.semantics { role = Role.RadioButton },
             )
         }
     }
@@ -447,7 +569,7 @@ fun ScaleSlider(
     }
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.xxs),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -463,7 +585,12 @@ fun ScaleSlider(
                 sliderState.value = raw
                 onValueChange(raw.roundToInt().coerceIn(range.first, range.last))
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = label
+                    stateDescription = "$value из ${range.last}"
+                },
         )
     }
 }
@@ -477,7 +604,7 @@ fun UnsettableScaleSelector(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -488,14 +615,16 @@ fun UnsettableScaleSelector(
             MetaText(selected?.let { "$it / ${range.last}" } ?: "не выбрано")
         }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
         ) {
             range.forEach { number ->
                 FilterChip(
                     selected = selected == number,
                     onClick = { onSelect(number) },
                     label = { Text(number.toString()) },
+                    modifier = Modifier.semantics { role = Role.RadioButton },
                 )
             }
         }
@@ -512,19 +641,21 @@ fun TimePickerField(
 ) {
     var open by remember { mutableStateOf(false) }
     val formatted = "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
-    val disabledContentColor = ButtonDefaults.buttonColors().disabledContentColor
+    val disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Surface(
         onClick = { open = true },
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = formatted },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .heightIn(min = MibtLayout.minInteractiveRowHeight)
+                .padding(horizontal = MibtSpacing.sm, vertical = MibtSpacing.smCompact),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -534,7 +665,7 @@ fun TimePickerField(
                 color = if (enabled) LocalContentColor.current else disabledContentColor,
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -543,7 +674,7 @@ fun TimePickerField(
                     color = if (enabled) MaterialTheme.colorScheme.primary else disabledContentColor,
                 )
                 Icon(
-                    Icons.Outlined.Schedule,
+                    painterResource(Symbols.Schedule),
                     contentDescription = null,
                     tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else disabledContentColor,
                 )
@@ -556,10 +687,9 @@ fun TimePickerField(
             initialMinute = (minuteOfDay % 60).coerceIn(0, 59),
             is24Hour = true,
         )
-        AlertDialog(
+        var displayMode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
+        TimePickerDialog(
             onDismissRequest = { open = false },
-            title = { Text(label) },
-            text = { TimePicker(state = state) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -573,7 +703,26 @@ fun TimePickerField(
             dismissButton = {
                 TextButton(onClick = { open = false }) { Text("Отмена") }
             },
-        )
+            modeToggleButton = {
+                TimePickerDialogDefaults.DisplayModeToggle(
+                    onDisplayModeChange = {
+                        displayMode = if (displayMode == TimePickerDisplayMode.Picker) {
+                            TimePickerDisplayMode.Input
+                        } else {
+                            TimePickerDisplayMode.Picker
+                        }
+                    },
+                    displayMode = displayMode,
+                )
+            },
+            title = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        ) {
+            if (displayMode == TimePickerDisplayMode.Picker) {
+                TimePicker(state = state)
+            } else {
+                TimeInput(state = state)
+            }
+        }
     }
 }
 
@@ -590,7 +739,6 @@ fun DatePickerField(
         parsed.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
     }
     Surface(
-        onClick = { open = true },
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
@@ -598,24 +746,36 @@ fun DatePickerField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                .heightIn(min = MibtLayout.minInteractiveRowHeight)
+                .padding(end = MibtSpacing.xxs),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                MetaText(label)
-                Text(formatted, style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = MibtLayout.minInteractiveRowHeight)
+                    .clickable(onClickLabel = "Выбрать дату") { open = true }
+                    .padding(horizontal = MibtSpacing.sm, vertical = MibtSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(Symbols.CalendarToday),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Column {
+                    MetaText(label)
+                    Text(formatted, style = MaterialTheme.typography.titleMedium)
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onDateChange(parsed.minusDays(1).toString()) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Предыдущий день")
-                }
-                IconButton(onClick = { open = true }) {
-                    Icon(Icons.Outlined.CalendarToday, contentDescription = "Выбрать дату")
+                    Icon(painterResource(Symbols.KeyboardArrowLeft), contentDescription = "Предыдущий день")
                 }
                 IconButton(onClick = { onDateChange(parsed.plusDays(1).toString()) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Следующий день")
+                    Icon(painterResource(Symbols.KeyboardArrowRight), contentDescription = "Следующий день")
                 }
             }
         }
@@ -653,7 +813,7 @@ fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Uni
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = MibtLayout.minTouchTarget)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -662,13 +822,14 @@ fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Uni
             label,
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 16.dp),
+                .padding(end = MibtSpacing.sm),
             style = MaterialTheme.typography.bodyLarge,
         )
         Switch(checked = checked, onCheckedChange = null)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CommitButton(
     text: String,
@@ -679,12 +840,14 @@ fun CommitButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 48.dp),
+        shapes = ButtonDefaults.shapes(),
+        modifier = modifier.heightIn(min = MibtLayout.minTouchTarget),
     ) {
         Text(text, style = MaterialTheme.typography.labelLargeEmphasized)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TonalButton(
     text: String,
@@ -695,20 +858,26 @@ fun TonalButton(
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 44.dp),
+        shapes = ButtonDefaults.shapes(),
+        modifier = modifier,
     ) {
         Text(text)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RemoveButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val error = MaterialTheme.colorScheme.error
+fun OutlinedActionButton(
+    text: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
-        border = BorderStroke(1.dp, error),
+        shapes = ButtonDefaults.shapes(),
+        modifier = modifier,
     ) {
         Text(text)
     }
@@ -718,7 +887,7 @@ fun RemoveButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
 fun EditIconButton(contentDescription: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
-            Icons.Outlined.Edit,
+            painterResource(Symbols.Edit),
             contentDescription = contentDescription,
         )
     }
@@ -728,7 +897,7 @@ fun EditIconButton(contentDescription: String, onClick: () -> Unit) {
 fun DeleteIconButton(contentDescription: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
-            Icons.Outlined.Delete,
+            painterResource(Symbols.Delete),
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.error,
         )
@@ -738,9 +907,6 @@ fun DeleteIconButton(contentDescription: String, onClick: () -> Unit) {
 @Composable
 fun NoCycleNotice() {
     ScreenColumn {
-        QuietCard(
-            "Сначала пройдите входной тест, чтобы открыть рабочий бланк цикла.",
-            CardTone.Secondary,
-        )
+        OutlinedNote("Сначала пройдите входной тест, чтобы открыть рабочий бланк цикла.")
     }
 }

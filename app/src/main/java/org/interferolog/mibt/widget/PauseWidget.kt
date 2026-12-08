@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.Button
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -59,6 +60,7 @@ class PauseWidget : GlanceAppWidget() {
                         text = "Пауза 3 секунды",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
                         ),
                     )

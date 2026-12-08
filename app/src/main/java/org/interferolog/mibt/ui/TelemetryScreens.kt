@@ -3,19 +3,25 @@
 
 package org.interferolog.mibt.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,9 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import org.interferolog.mibt.JournalViewModel
@@ -47,8 +57,10 @@ import org.interferolog.mibt.domain.etaBandLabel
 import org.interferolog.mibt.domain.CurrencyChoice
 import org.interferolog.mibt.domain.formatMoney
 import org.interferolog.mibt.domain.formatRatio
+import org.interferolog.mibt.ui.icons.Symbols
 import org.interferolog.mibt.domain.holterWeeks
 import org.interferolog.mibt.domain.parseMoney
+import org.interferolog.mibt.ui.theme.MibtSpacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,7 +90,7 @@ fun CaptureScreen(viewModel: JournalViewModel) {
 
     ScreenColumn {
         BlankHeader(blank)
-        QuietCard("Время запишется в момент выбора. Минута тишины здесь не нужна.", CardTone.Secondary)
+        OutlinedNote("Время запишется в момент выбора. Минута тишины здесь не нужна.")
         SectionCard {
             Field("Сумма", amount, { amount = it }, number = true, suffix = currency.symbol)
             Field("Контекст", context, { context = it })
@@ -120,7 +132,7 @@ fun PointCScreen(viewModel: JournalViewModel) {
 
     ScreenColumn {
         BlankHeader(blank)
-        QuietCard(POINT_C, CardTone.Primary)
+        AccentCallout(POINT_C, emphasized = true)
         SectionCard {
             Field("Ситуация", situation, { situation = it })
             Field("Сумма", amount, { amount = it }, number = true, suffix = currency.symbol)
@@ -129,7 +141,7 @@ fun PointCScreen(viewModel: JournalViewModel) {
                 selected = question,
                 onSelect = { question = it },
             )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs)) {
                 Text("Спазм колодца", style = MaterialTheme.typography.labelLarge)
                 ChoiceChips(
                     options = JournalCanon.spasms.map { it to it },
@@ -170,6 +182,7 @@ fun QuickSpendScreen(viewModel: JournalViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HolterScreen(viewModel: JournalViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -201,7 +214,7 @@ fun HolterScreen(viewModel: JournalViewModel) {
 
     ScreenColumn {
         BlankHeader(blank)
-        blank.notes.forEach { QuietCard(it, CardTone.Secondary) }
+        blank.notes.forEach { OutlinedNote(it) }
         MetricCard(
             value = ratio?.let(::formatRatio) ?: "—",
             caption = "Индекс η",
@@ -213,6 +226,11 @@ fun HolterScreen(viewModel: JournalViewModel) {
             tone = ratio?.let { etaTone(etaBand(it)) } ?: CardTone.Surface,
         )
         SectionCard {
+            val timerProgress by animateFloatAsState(
+                targetValue = (240 - left) / 240f,
+                animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                label = "holterTimerProgress",
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -222,8 +240,12 @@ fun HolterScreen(viewModel: JournalViewModel) {
                 ToneBadge("${left / 60}:${"%02d".format(left % 60)}", CardTone.Secondary)
             }
             LinearProgressIndicator(
-                progress = { (240 - left) / 240f },
-                modifier = Modifier.fillMaxWidth(),
+                progress = { timerProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = "Таймер разметки дня, осталось ${left / 60} мин ${left % 60} сек"
+                    },
             )
             MetaText("Таймер не закрывает запись.")
         }
@@ -238,17 +260,16 @@ fun HolterScreen(viewModel: JournalViewModel) {
         }
         if (ui.bills.isNotEmpty()) {
             SectionHeader("Зеркальные счета")
-            SegmentedGroup(count = ui.bills.size) { index, shape ->
+            SegmentedGroup(count = ui.bills.size) { index, shapes ->
                 val bill = ui.bills[index]
                 val settled = bill.settledAt != null
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     leadingContent = if (settled) {
                         {
                             Icon(
-                                Icons.Filled.CheckCircle,
+                                painterResource(Symbols.CheckCircleFilled),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                             )
@@ -262,7 +283,7 @@ fun HolterScreen(viewModel: JournalViewModel) {
                             TonalButton("Сделан") { viewModel.settleBill(bill) }
                         }
                     } else null,
-                    colors = ListItemDefaults.colors(
+                    colors = ListItemDefaults.segmentedColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
                     content = { Text(formatMoney(bill.amountKopecks, currency), style = MaterialTheme.typography.titleMedium) },
@@ -320,7 +341,12 @@ private fun SpendForm(viewModel: JournalViewModel, cleanSheet: Boolean, title: S
     }
     Field("Сумма", amount, { amount = it }, number = true, suffix = currency.symbol)
     Field("Заметка", note, { note = it })
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+    ) {
         listOf(
             listOf("U1" to "Опора", "U2" to "Инструмент"),
             listOf("U3" to "Рост", "U4" to "Шум"),
@@ -328,13 +354,15 @@ private fun SpendForm(viewModel: JournalViewModel, cleanSheet: Boolean, title: S
         ).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
             ) {
                 row.forEach { (id, label) ->
                     FilterChip(
                         selected = node == id,
                         onClick = { node = id },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { role = Role.RadioButton },
                         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                 }
@@ -354,7 +382,14 @@ private fun SpendForm(viewModel: JournalViewModel, cleanSheet: Boolean, title: S
             note = ""
         }
     }
-    if (askMirror) {
+    val motionScheme = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = askMirror,
+        enter = expandVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
+            fadeIn(animationSpec = motionScheme.defaultEffectsSpec()),
+        exit = shrinkVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
+            fadeOut(animationSpec = motionScheme.defaultEffectsSpec()),
+    ) {
         SectionCard(tone = CardTone.Tertiary) {
             BodyText("Трата в Шум открывает зеркальный счёт на ту же сумму в Рост. Если двойной цены сейчас нет, покупка не записывается.")
             CommitButton("Перевести столько же") {
@@ -364,15 +399,13 @@ private fun SpendForm(viewModel: JournalViewModel, cleanSheet: Boolean, title: S
                 amount = ""
                 note = ""
             }
-            OutlinedButton(
-                onClick = {
-                    val value = parseMoney(amount, currency) ?: return@OutlinedButton
-                    viewModel.saveSpend(node, value, note, false, canFundMirror = false)
-                    askMirror = false
-                },
+            OutlinedActionButton(
+                text = "Покупки не будет",
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Покупки не будет")
+                val value = parseMoney(amount, currency) ?: return@OutlinedActionButton
+                viewModel.saveSpend(node, value, note, false, canFundMirror = false)
+                askMirror = false
             }
         }
     }

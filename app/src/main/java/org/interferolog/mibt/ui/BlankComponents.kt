@@ -3,15 +3,18 @@
 
 package org.interferolog.mibt.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -25,10 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntSize
 import org.interferolog.mibt.content.BlankCanon
 import org.interferolog.mibt.content.ReferenceTable as CanonReferenceTable
+import org.interferolog.mibt.ui.icons.Symbols
+import org.interferolog.mibt.ui.theme.MibtLayout
+import org.interferolog.mibt.ui.theme.MibtSpacing
 
 data class EntryLine(val id: Long, val cells: List<String>)
 
@@ -41,14 +51,30 @@ fun BlankHeader(blank: BlankCanon) {
 fun ReferenceTable(table: CanonReferenceTable, modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(true) }
     val section = table.title ?: table.header.joinToString(" · ")
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val motionScheme = MaterialTheme.motionScheme
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = motionScheme.defaultEffectsSpec(),
+        label = "referenceTableChevron",
+    )
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .toggleable(value = expanded, role = Role.Button, onValueChange = { expanded = it }),
+                .heightIn(min = MibtLayout.minTouchTarget)
+                .semantics {
+                    heading()
+                    stateDescription = if (expanded) "Развёрнуто" else "Свёрнуто"
+                }
+                .clickable(
+                    onClickLabel = if (expanded) "Свернуть" else "Развернуть",
+                    onClick = { expanded = !expanded },
+                ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
         ) {
             Text(
                 section,
@@ -56,13 +82,22 @@ fun ReferenceTable(table: CanonReferenceTable, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                contentDescription = if (expanded) "Свернуть" else "Развернуть",
+                painter = painterResource(Symbols.ExpandMore),
+                contentDescription = null,
+                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
             )
         }
-        if (expanded) {
-            table.rows.forEach { row ->
-                LabeledFields(table.header, row, secondary = false)
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
+                fadeIn(animationSpec = motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
+                fadeOut(animationSpec = motionScheme.defaultEffectsSpec()),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact)) {
+                table.rows.forEach { row ->
+                    LabeledFields(table.header, row, secondary = false)
+                }
             }
         }
     }
@@ -75,9 +110,12 @@ fun ExampleRows(
     modifier: Modifier = Modifier,
 ) {
     if (examples.isEmpty()) return
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
+    ) {
         examples.forEach { row ->
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs)) {
                 ToneBadge("Пример", CardTone.Secondary)
                 LabeledFields(columns, row, secondary = true)
             }
@@ -94,7 +132,10 @@ fun EntryList(
     onEdit: ((Long) -> Unit)? = null,
 ) {
     var pendingId by remember { mutableStateOf<Long?>(null) }
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
+    ) {
         if (entries.isEmpty()) {
             MetaText("Записей пока нет.")
         }
@@ -102,12 +143,12 @@ fun EntryList(
             SectionCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
                     ) {
                         columns.zip(entry.cells).forEach { (label, cell) ->
                             FieldLine(label, cell, secondary = false)
@@ -169,7 +210,7 @@ private fun LabeledFields(labels: List<String>, cells: List<String>, secondary: 
 
 @Composable
 private fun FieldLine(label: String, cell: String, secondary: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xxs)) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,

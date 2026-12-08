@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,9 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -90,6 +88,7 @@ import org.interferolog.mibt.domain.runwayZone
 import org.interferolog.mibt.domain.splitCoupon
 import org.interferolog.mibt.domain.weeklyTranche
 import org.interferolog.mibt.domain.weeklyTrancheRemainder
+import org.interferolog.mibt.ui.theme.MibtSpacing
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -144,7 +143,7 @@ fun SourcesScreen(viewModel: JournalViewModel) {
 
     ScreenColumn {
         BlankHeader(blank)
-        blank.notes.forEach { QuietCard(it, CardTone.Secondary) }
+        blank.notes.forEach { OutlinedNote(it) }
         SectionHeader(if (editingId == null) "Новый источник" else "Источник")
         SectionCard {
             Field("Источник", name, { name = it })
@@ -205,6 +204,7 @@ fun SourcesScreen(viewModel: JournalViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PriceScreen(viewModel: JournalViewModel) {
     val context = LocalContext.current
@@ -235,10 +235,10 @@ fun PriceScreen(viewModel: JournalViewModel) {
     }
 
     ScreenColumn {
-        QuietCard("Фраза с ценой, точка, десять секунд тишины. Диктофон не уходит с устройства.", CardTone.Secondary)
+        OutlinedNote("Фраза с ценой, точка, десять секунд тишины. Диктофон не уходит с устройства.")
         SectionCard(tone = if (recording) CardTone.Error else CardTone.Surface) {
             if (recording) {
-                ToneBadge("Идёт запись", CardTone.Error)
+                ToneBadge("Идёт запись", CardTone.Error, emphasized = true)
             }
             CommitButton(if (recording) "Точка" else "Начать дубль") {
                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -305,19 +305,18 @@ fun PriceScreen(viewModel: JournalViewModel) {
         val recent = ui.rehearsals.take(5)
         if (recent.isNotEmpty()) {
             SectionHeader("Последние дубли")
-            SegmentedGroup(count = recent.size) { index, shape ->
+            SegmentedGroup(count = recent.size) { index, shapes ->
                 val item = recent[index]
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     leadingContent = {
                         ToneBadge(
                             text = if (item.silenceHeld) "Тишина" else "Слово",
                             tone = if (item.silenceHeld) CardTone.Primary else CardTone.Tertiary,
                         )
                     },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     content = { Text(item.outcome.ifBlank { "Без заметки" }) },
                 )
             }
@@ -359,7 +358,7 @@ fun WorkScreen(viewModel: JournalViewModel) {
     ScreenColumn {
         BlankHeader(blank)
         blank.referenceTables.forEach { ReferenceTable(it) }
-        blank.notes.forEach { QuietCard(it, CardTone.Secondary) }
+        blank.notes.forEach { OutlinedNote(it) }
         SectionHeader(
             title = "Учёт часов",
             subtitle = "Записано дней с часами: ${ui.hours.map { it.day }.toSet().size} из 14.",
@@ -554,6 +553,7 @@ private fun hourColumns(entry: HourLogEntity): List<String> =
 private fun hourCells(entry: HourLogEntity): List<String> =
     if (entry.note.isBlank()) listOf("${formatHours(entry.hours)} ч") else listOf("${formatHours(entry.hours)} ч", entry.note)
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FamilyScreen(viewModel: JournalViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -586,23 +586,22 @@ fun FamilyScreen(viewModel: JournalViewModel) {
     ).any { it.isNotBlank() }
 
     ScreenColumn {
-        QuietCard(JournalCanon.week(6).lead, CardTone.Secondary)
+        AccentCallout(JournalCanon.week(6).lead)
         MetaText("Обмен между двумя телефонами в эту версию не входит. Запись остаётся на этом устройстве.")
 
         SectionHeader("Поле боя или приборная панель")
-        SegmentedGroup(count = JournalCanon.battlefield.size) { index, shape ->
+        SegmentedGroup(count = JournalCanon.battlefield.size) { index, shapes ->
             val row = JournalCanon.battlefield[index]
-            ListItem(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape),
+            SegmentedListItem(
+                shapes = shapes,
+                modifier = Modifier.fillMaxWidth(),
                 supportingContent = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xxs)) {
                         MetaText("Поле боя: ${row.battle}")
                         Text("Приборная панель: ${row.panel}", style = MaterialTheme.typography.bodyMedium)
                     }
                 },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 content = { Text(row.parameter, style = MaterialTheme.typography.titleMedium) },
             )
         }
@@ -649,7 +648,7 @@ fun FamilyScreen(viewModel: JournalViewModel) {
                 BodyText("${idx + 1}. $q")
             }
             Field("Запись сверки", draft.saturdayNote, { draft = draft.copy(saturdayNote = it) }, singleLine = false)
-            QuietCard("Фраза стоп-сигнала: «Я сейчас в сжатии».", CardTone.Secondary)
+            OutlinedNote("Фраза стоп-сигнала: «Я сейчас в сжатии».")
         }
 
         SectionHeader("Порог общей траты (24 часа)")
@@ -673,6 +672,7 @@ fun FamilyScreen(viewModel: JournalViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RestScreen(viewModel: JournalViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -744,17 +744,15 @@ fun RestScreen(viewModel: JournalViewModel) {
                 }
             }
             Field("Изъятие", withdrawal, { withdrawal = it }, number = true, suffix = currency.symbol)
-            OutlinedButton(
-                onClick = {
-                    parseMoney(withdrawal, currency)?.let {
-                        viewModel.withdraw(it)
-                        withdrawal = ""
-                    }
-                },
+            OutlinedActionButton(
+                text = "Изъятие из массы покоя",
                 enabled = parseMoney(withdrawal, currency) != null,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Изъятие из массы покоя")
+                parseMoney(withdrawal, currency)?.let {
+                    viewModel.withdraw(it)
+                    withdrawal = ""
+                }
             }
         }
 
@@ -765,12 +763,11 @@ fun RestScreen(viewModel: JournalViewModel) {
             onSelect = { draft = draft.copy(strategy = it) },
         )
         if (ui.debts.isNotEmpty()) {
-            SegmentedGroup(count = ui.debts.size) { index, shape ->
+            SegmentedGroup(count = ui.debts.size) { index, shapes ->
                 val debt = ui.debts[index]
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     supportingContent = {
                         Text(
                             "Остаток ${formatMoney(debt.balance, currency)} · ${"%.1f".format(debt.ratePercent)}% · мин. ${formatMoney(debt.minPayment, currency)}",
@@ -779,7 +776,7 @@ fun RestScreen(viewModel: JournalViewModel) {
                     trailingContent = {
                         DeleteIconButton("Убрать ${debt.name}") { viewModel.deleteDebt(debt.id) }
                     },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     content = { Text(debt.name, style = MaterialTheme.typography.titleMedium) },
                 )
             }
@@ -833,6 +830,7 @@ fun RestScreen(viewModel: JournalViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CrisisScreen(viewModel: JournalViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -882,18 +880,14 @@ fun CrisisScreen(viewModel: JournalViewModel) {
             if (ui.crisis?.drillDone == true) {
                 ToneBadge("Учебная тревога 24 ч проведена", CardTone.Primary)
             }
-            OutlinedButton(
-                onClick = {
-                    val marked = draft.copy(drillDone = true)
-                    draft = marked
-                    viewModel.saveCrisis(marked.toEntity(cycleId, currency))
-                },
+            OutlinedActionButton(
+                text = if (ui.crisis?.drillDone == true) "Учебная тревога отмечена" else "Учебная тревога на 24 часа проведена",
                 enabled = ui.crisis?.drillDone != true,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    if (ui.crisis?.drillDone == true) "Учебная тревога отмечена" else "Учебная тревога на 24 часа проведена",
-                )
+                val marked = draft.copy(drillDone = true)
+                draft = marked
+                viewModel.saveCrisis(marked.toEntity(cycleId, currency))
             }
             if (quarantine != null) {
                 QuietCard("72 часа без необратимых решений. Карантин ещё идёт.", CardTone.Error)
@@ -920,14 +914,13 @@ fun CrisisScreen(viewModel: JournalViewModel) {
             }
         }
         if (ui.tranches.isNotEmpty()) {
-            SegmentedGroup(count = ui.tranches.size) { index, shape ->
+            SegmentedGroup(count = ui.tranches.size) { index, shapes ->
                 val item = ui.tranches[index]
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     supportingContent = { Text("Запас ${"%.1f".format(item.runwayMonths)} мес.") },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     content = { Text(formatMoney(item.amount, currency), style = MaterialTheme.typography.titleMedium) },
                 )
             }
@@ -935,6 +928,7 @@ fun CrisisScreen(viewModel: JournalViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FanScreen(viewModel: JournalViewModel) {
     val context = LocalContext.current
@@ -980,7 +974,7 @@ fun FanScreen(viewModel: JournalViewModel) {
             Field("Направление", name, { name = it })
             Field("Часы в неделю", hours, { hours = it }, number = true, suffix = "ч")
             if (echelon != "CORE") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs)) {
                     Text("Горизонт тишины, суток", style = MaterialTheme.typography.labelLarge)
                     ChoiceGroup(
                         options = listOf("30" to "30 сут.", "60" to "60 сут.", "90" to "90 сут."),
@@ -1011,13 +1005,12 @@ fun FanScreen(viewModel: JournalViewModel) {
             }
         }
         if (ui.branches.isNotEmpty()) {
-            SegmentedGroup(count = ui.branches.size) { index, shape ->
+            SegmentedGroup(count = ui.branches.size) { index, shapes ->
                 val branch = ui.branches[index]
                 val locked = branch.reviewAt != null && branch.reviewAt > System.currentTimeMillis() && !branch.closed
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     leadingContent = {
                         ToneBadge(echelonLabel(branch.echelon), CardTone.Secondary)
                     },
@@ -1029,15 +1022,14 @@ fun FanScreen(viewModel: JournalViewModel) {
                     },
                     trailingContent = if (!branch.closed) {
                         {
-                            OutlinedButton(
-                                onClick = { viewModel.closeBranch(branch.id) },
+                            OutlinedActionButton(
+                                text = "Закрыть",
                                 enabled = !locked,
-                            ) {
-                                Text("Закрыть")
-                            }
+                                onClick = { viewModel.closeBranch(branch.id) },
+                            )
                         }
                     } else null,
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     content = { Text(branch.name, style = MaterialTheme.typography.titleMedium) },
                 )
             }
@@ -1046,7 +1038,7 @@ fun FanScreen(viewModel: JournalViewModel) {
         SectionHeader("Каналы и точки отказа")
         SectionCard {
             Field("Точка отказа канала", failure, { failure = it })
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs)) {
                 Text("Номер канала", style = MaterialTheme.typography.labelLarge)
                 ChoiceGroup(
                     options = listOf("1" to "Канал 1", "2" to "Канал 2", "3" to "Канал 3"),
@@ -1071,31 +1063,31 @@ fun FanScreen(viewModel: JournalViewModel) {
             .filter { it.key.isNotBlank() && it.value.size > 1 }
             .keys
         if (ui.channels.isNotEmpty()) {
-            SegmentedGroup(count = ui.channels.size) { index, shape ->
+            SegmentedGroup(count = ui.channels.size) { index, shapes ->
                 val channel = ui.channels[index]
                 val same = channel.failurePoint.trim().lowercase() in duplicated
                 val scheme = MaterialTheme.colorScheme
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     leadingContent = {
                         ToneBadge(
-                            "${echelonLabel(channel.echelon)} ${channel.slot}",
-                            if (same) CardTone.Error else CardTone.Secondary,
+                            text = "${echelonLabel(channel.echelon)} ${channel.slot}",
+                            tone = if (same) CardTone.Error else CardTone.Secondary,
+                            emphasized = same,
                         )
                     },
                     supportingContent = if (same) {
                         { Text("Совпадает с другим каналом — это один канал.") }
                     } else null,
                     colors = if (same) {
-                        ListItemDefaults.colors(
+                        ListItemDefaults.segmentedColors(
                             containerColor = scheme.errorContainer,
                             contentColor = scheme.onErrorContainer,
                             supportingContentColor = scheme.onErrorContainer,
                         )
                     } else {
-                        ListItemDefaults.colors(containerColor = scheme.surfaceContainerLow)
+                        ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainerLow)
                     },
                     content = { Text(channel.failurePoint.ifBlank { "Без точки отказа" }) },
                 )
@@ -1144,8 +1136,8 @@ fun PassportScreen(viewModel: JournalViewModel) {
     var coupon by remember { mutableStateOf("") }
 
     ScreenColumn {
-        QuietCard(CALC_DISCLAIMER, CardTone.Tertiary)
-        QuietCard(JournalCanon.passportExample, CardTone.Surface)
+        OutlinedNote(CALC_DISCLAIMER)
+        OutlinedNote(JournalCanon.passportExample)
         MetaText("Поля ниже пустые до первой записи. Пример из главы в них не подставляется и прогнозом не является.")
 
         SectionHeader("Семь полей паспорта")
@@ -1205,9 +1197,8 @@ fun PassportScreen(viewModel: JournalViewModel) {
                     draft.supportPercent.toDoubleOrNull() ?: 0.0,
                     draft.crystalPercent.toDoubleOrNull() ?: 0.0,
                 )
-                QuietCard(
+                AccentCallout(
                     "Реинвест ${formatMoney(split.first, currency)}, Опора ${formatMoney(split.second, currency)}, Кристалл ${formatMoney(split.third, currency)}.",
-                    CardTone.Secondary,
                 )
             }
         }
@@ -1218,6 +1209,7 @@ fun PassportScreen(viewModel: JournalViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ClusterScreen(viewModel: JournalViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -1236,18 +1228,17 @@ fun ClusterScreen(viewModel: JournalViewModel) {
     ScreenColumn {
         if (ui.people.isNotEmpty()) {
             SectionHeader("Люди контура")
-            SegmentedGroup(count = ui.people.size) { index, shape ->
+            SegmentedGroup(count = ui.people.size) { index, shapes ->
                 val person = ui.people[index]
                 val ki = cohesion(person.transparency, person.word, person.coherence)
                 val circle = circleOf(ki, person.transparency, person.word, person.coherence)
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     supportingContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xxs)) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 ToneBadge(circleLabel(circle), circleTone(circle))
@@ -1256,7 +1247,7 @@ fun ClusterScreen(viewModel: JournalViewModel) {
                             if (person.action.isNotBlank()) MetaText(person.action)
                         }
                     },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     content = {
                         Text(
                             if (person.role.isBlank()) person.name else "${person.name} · ${person.role}",
@@ -1301,6 +1292,7 @@ fun ClusterScreen(viewModel: JournalViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CrystalScreen(viewModel: JournalViewModel) {
     val context = LocalContext.current
@@ -1336,7 +1328,7 @@ fun CrystalScreen(viewModel: JournalViewModel) {
                 selected = ring.toString(),
                 onSelect = { ring = it.toInt() },
             )
-            QuietCard(JournalCanon.rings[ring - 1], CardTone.Secondary)
+            OutlinedNote(JournalCanon.rings[ring - 1])
             Field("Что создаётся", ringDraft.what, { ringDraft = ringDraft.copy(what = it) }, singleLine = false)
             Field("Доля узла Рост", ringDraft.growthShare, { ringDraft = ringDraft.copy(growthShare = it) }, number = true, suffix = "%")
             Field("Часы в неделю", ringDraft.hoursPerWeek, { ringDraft = ringDraft.copy(hoursPerWeek = it) }, number = true, suffix = "ч")
@@ -1344,32 +1336,29 @@ fun CrystalScreen(viewModel: JournalViewModel) {
             TonalButton("Записать кольцо", modifier = Modifier.fillMaxWidth()) {
                 viewModel.saveRing(ringDraft.toEntity(cycleId, ring))
             }
-            OutlinedButton(
-                onClick = {
-                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
-                    if (!granted) {
-                        permission.launch(Manifest.permission.WRITE_CALENDAR)
-                    } else {
-                        insertCrystal(context, ringDraft.hoursPerWeek.toDoubleOrNull() ?: 2.0)
-                    }
-                },
+            OutlinedActionButton(
+                text = "Поставить часы Кристалла в календарь",
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Поставить часы Кристалла в календарь")
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    permission.launch(Manifest.permission.WRITE_CALENDAR)
+                } else {
+                    insertCrystal(context, ringDraft.hoursPerWeek.toDoubleOrNull() ?: 2.0)
+                }
             }
         }
         if (ui.rings.isNotEmpty()) {
-            SegmentedGroup(count = ui.rings.size) { index, shape ->
+            SegmentedGroup(count = ui.rings.size) { index, shapes ->
                 val item = ui.rings[index]
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape),
+                SegmentedListItem(
+                    shapes = shapes,
+                    modifier = Modifier.fillMaxWidth(),
                     leadingContent = { ToneBadge("Кольцо ${item.ring}", CardTone.Primary) },
                     supportingContent = {
                         Text("${formatHours(item.hoursPerWeek)} ч/нед. · Рост ${"%.0f".format(item.growthShare)}%")
                     },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     content = { Text(item.what.ifBlank { "Без описания" }) },
                 )
             }

@@ -23,21 +23,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,8 +48,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,6 +127,9 @@ import org.interferolog.mibt.navigation.WorkRoute
 import org.interferolog.mibt.navigation.open
 import org.interferolog.mibt.navigation.reveal
 import org.interferolog.mibt.navigation.switchTopLevel
+import org.interferolog.mibt.ui.icons.Symbols
+import org.interferolog.mibt.ui.theme.MibtLayout
+import org.interferolog.mibt.ui.theme.MibtSpacing
 import java.time.Instant
 import java.time.ZoneId
 
@@ -133,10 +138,12 @@ fun GuideScreen(onStartTest: (() -> Unit)?) {
     val lines = JournalCanon.howToUse
     val context = LocalContext.current
     ScreenColumn {
-        QuietCard("Основано на книге «Физика денег по ТИС», автор Вадим Н. Черашев", CardTone.Primary)
-        CommitButton("Заказать (interferolog@gmail.com)") {
-            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:interferolog@gmail.com"))
-            context.startActivity(Intent.createChooser(intent, "Заказать"))
+        SectionCard {
+            BodyText("Основано на книге «Физика денег по ТИС», автор Вадим Н. Черашев")
+            CommitButton("Заказать (interferolog@gmail.com)") {
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:interferolog@gmail.com"))
+                context.startActivity(Intent.createChooser(intent, "Заказать"))
+            }
         }
         if (lines.isNotEmpty()) BodyText(lines.first())
         if (lines.size >= 6) {
@@ -145,7 +152,7 @@ fun GuideScreen(onStartTest: (() -> Unit)?) {
                 lines.subList(2, 6).forEachIndexed { index, step ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(MibtSpacing.smCompact),
                         verticalAlignment = Alignment.Top,
                     ) {
                         ToneBadge("${index + 1}", CardTone.Secondary)
@@ -157,9 +164,9 @@ fun GuideScreen(onStartTest: (() -> Unit)?) {
             }
         }
         if (lines.size >= 7) {
-            QuietCard(lines[6], CardTone.Secondary)
+            OutlinedNote(lines[6])
         }
-        QuietCard(CALC_DISCLAIMER, CardTone.Surface)
+        OutlinedNote(CALC_DISCLAIMER)
         MetaText("В приложении тот же порядок: тест → маршрут → неделя → бланк → расчёт.")
         if (onStartTest != null) {
             CommitButton("Пройти входной тест", onClick = onStartTest)
@@ -167,6 +174,7 @@ fun GuideScreen(onStartTest: (() -> Unit)?) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
     val prior by viewModel.priorFullCycle.collectAsStateWithLifecycle()
@@ -202,12 +210,9 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
         SectionCard {
             JournalCanon.testPreamble.forEach { BodyText(it) }
             if (prior) {
-                QuietCard(
-                    "Полный цикл уже был пройден. Этот тест может открыть точечный ремонт.",
-                    CardTone.Secondary,
-                )
+                OutlinedNote("Полный цикл уже был пройден. Этот тест может открыть точечный ремонт.")
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -221,7 +226,9 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
                 }
                 LinearProgressIndicator(
                     progress = { animatedProgress },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = "Прогресс теста, отвечено $answered из 9" },
                 )
             }
         }
@@ -256,7 +263,10 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
                     "${item.number}. ${item.prompt}",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                SegmentedGroup(count = Letter.entries.size) { optionIndex, shape ->
+                SegmentedGroup(
+                    count = Letter.entries.size,
+                    modifier = Modifier.selectableGroup(),
+                ) { optionIndex, shapes ->
                     val letter = Letter.entries[optionIndex]
                     val label = when (letter) {
                         Letter.A -> "А. ${item.a}"
@@ -264,29 +274,25 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
                         Letter.V -> "В. ${item.v}"
                     }
                     val picked = answers[index] == letter
-                    ListItem(
+                    SegmentedListItem(
                         selected = picked,
                         onClick = {
                             answerCodes = answerCodes.toMutableList().also { it[index] = letter.name }
                         },
+                        shapes = shapes,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(shape),
+                            .semantics { role = Role.RadioButton },
                         leadingContent = {
                             RadioButton(selected = picked, onClick = null)
                         },
-                        colors = if (picked) {
-                            ListItemDefaults.colors(
-                                containerColor = scheme.secondaryContainer,
-                                contentColor = scheme.onSecondaryContainer,
-                                leadingContentColor = scheme.onSecondaryContainer,
-                            )
-                        } else {
-                            ListItemDefaults.colors(
-                                containerColor = scheme.surfaceContainerLowest,
-                            )
-                        },
-                        content = { Text(label, style = MaterialTheme.typography.bodyMedium) },
+                        colors = ListItemDefaults.segmentedColors(
+                            containerColor = scheme.surfaceContainerLowest,
+                            selectedContainerColor = scheme.secondaryContainer,
+                            selectedContentColor = scheme.onSecondaryContainer,
+                            selectedLeadingContentColor = scheme.onSecondaryContainer,
+                        ),
+                        content = { Text(label, style = MaterialTheme.typography.bodyLarge) },
                     )
                 }
             }
@@ -305,6 +311,7 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MapScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKey>) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -323,6 +330,11 @@ fun MapScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKey>) {
         val current = ui.currentWeekNumber()
         val completedCount = order.count { it in done }
         val progress = if (order.isEmpty()) 0f else completedCount.toFloat() / order.size
+        val animatedProgress by animateFloatAsState(
+            targetValue = progress,
+            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+            label = "routeProgress",
+        )
 
         SectionCard {
             Text(
@@ -330,7 +342,7 @@ fun MapScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKey>) {
                 style = MaterialTheme.typography.headlineSmallEmphasized,
             )
             routeReason(ui)?.let { MetaText(it) }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -340,8 +352,12 @@ fun MapScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKey>) {
                     MetaText("$completedCount из ${order.size}")
                 }
                 LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth(),
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            contentDescription = "Прогресс маршрута, пройдено $completedCount из ${order.size}"
+                        },
                 )
             }
             if (current == null) {
@@ -355,25 +371,26 @@ fun MapScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKey>) {
 
         SectionHeader("Недели маршрута")
         val scheme = MaterialTheme.colorScheme
-        SegmentedGroup(count = order.size) { index, shape ->
+        SegmentedGroup(count = order.size) { index, shapes ->
             val number = order[index]
             val title = JournalCanon.week(number).title
             val passed = number in done
             val now = number == current
-            ListItem(
+            SegmentedListItem(
                 onClick = {
                     if (now) backStack.switchTopLevel(HomeRoute) else backStack.reveal(WeekRoute(number))
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape),
+                shapes = shapes,
+                modifier = Modifier.fillMaxWidth(),
                 leadingContent = {
                     Icon(
-                        when {
-                            now -> Icons.Filled.PlayArrow
-                            passed -> Icons.Filled.CheckCircle
-                            else -> Icons.Outlined.RadioButtonUnchecked
-                        },
+                        painterResource(
+                            when {
+                                now -> Symbols.PlayArrowFilled
+                                passed -> Symbols.CheckCircleFilled
+                                else -> Symbols.RadioButtonUnchecked
+                            },
+                        ),
                         contentDescription = null,
                     )
                 },
@@ -387,19 +404,19 @@ fun MapScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKey>) {
                     )
                 },
                 colors = when {
-                    now -> ListItemDefaults.colors(
+                    now -> ListItemDefaults.segmentedColors(
                         containerColor = scheme.primaryContainer,
                         contentColor = scheme.onPrimaryContainer,
                         leadingContentColor = scheme.onPrimaryContainer,
                         supportingContentColor = scheme.onPrimaryContainer,
                     )
-                    passed -> ListItemDefaults.colors(
+                    passed -> ListItemDefaults.segmentedColors(
                         containerColor = scheme.surfaceContainerLow,
                         contentColor = scheme.onSurface,
                         leadingContentColor = scheme.primary,
                         supportingContentColor = scheme.onSurfaceVariant,
                     )
-                    else -> ListItemDefaults.colors(
+                    else -> ListItemDefaults.segmentedColors(
                         containerColor = scheme.surfaceContainerLowest,
                         contentColor = scheme.onSurfaceVariant,
                         leadingContentColor = scheme.outline,
@@ -431,21 +448,26 @@ fun SilenceGateScreen(onDone: () -> Unit) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            .padding(horizontal = MibtSpacing.md, vertical = MibtSpacing.md),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 480.dp),
+                .widthIn(max = MibtLayout.maxFocusWidth),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(MibtSpacing.md),
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = "Осталось $left секунд"
+                },
+            ) {
                 CircularProgressIndicator(
                     progress = { elapsedMs / durationMs.toFloat() },
-                    modifier = Modifier.size(164.dp),
-                    strokeWidth = 6.dp,
+                    modifier = Modifier.size(160.dp),
+                    strokeWidth = MibtSpacing.xs,
                     trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -500,7 +522,7 @@ fun WeekScreen(viewModel: JournalViewModel, number: Int, backStack: NavBackStack
     Column(Modifier.fillMaxSize()) {
         PrimaryScrollableTabRow(
             selectedTabIndex = pagerState.currentPage,
-            edgePadding = 16.dp,
+            edgePadding = MibtSpacing.sm,
         ) {
             tabs.forEachIndexed { index, label ->
                 Tab(
@@ -550,9 +572,9 @@ private fun WeekTab(
         when (tab) {
             0 -> {
                 if (ui.currentWeekNumber() == number) {
-                    routeReason(ui)?.let { QuietCard(it, CardTone.Secondary) }
+                    routeReason(ui)?.let { OutlinedNote(it) }
                 }
-                if (canon.lead.isNotBlank()) QuietCard(canon.lead, CardTone.Primary)
+                if (canon.lead.isNotBlank()) AccentCallout(canon.lead)
                 SectionCard {
                     canon.steps.forEachIndexed { index, step ->
                         Row(
@@ -577,7 +599,7 @@ private fun WeekTab(
                 TonalButton("Дальше: расчёт", modifier = Modifier.fillMaxWidth()) { onTab(2) }
             }
             2 -> {
-                QuietCard(canon.calculation, CardTone.Surface)
+                OutlinedNote(canon.calculation)
                 LiveCalculationCard(ui, number)
                 SectionCard {
                     MetaText("Чтобы обновить цифры, вернитесь к рабочему бланку недели.")
@@ -590,7 +612,7 @@ private fun WeekTab(
                     canon.readiness.forEach { item ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
                             verticalAlignment = Alignment.Top,
                         ) {
                             Text("•", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
@@ -601,22 +623,36 @@ private fun WeekTab(
                 if (number == 3) {
                     val evenings = filledEvenings(ui)
                     val threshold = if (ui.cycle?.vacation == true) 21 else 14
+                    val holterProgress by animateFloatAsState(
+                        targetValue = (evenings / 12f).coerceAtMost(1f),
+                        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                        label = "week3HolterProgress",
+                    )
                     SectionCard {
                         SwitchRow("На холтер выпал отпуск", ui.cycle?.vacation == true, viewModel::setVacation)
                         MetaText("Заполненных дней: $evenings. Порог: $threshold дней, готовность — 12 из 14 вечеров.")
                         LinearProgressIndicator(
-                            progress = { (evenings / 12f).coerceAtMost(1f) },
-                            modifier = Modifier.fillMaxWidth(),
+                            progress = { holterProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = "Заполнено $evenings из 12 вечеров" },
                         )
                     }
                 }
                 if (number == 5) {
                     val days = loggedHourDays(ui)
+                    val hoursProgress by animateFloatAsState(
+                        targetValue = (days / 14f).coerceAtMost(1f),
+                        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                        label = "week5HoursProgress",
+                    )
                     SectionCard {
                         MetaText("Дней с записанными часами: $days из 14.")
                         LinearProgressIndicator(
-                            progress = { (days / 14f).coerceAtMost(1f) },
-                            modifier = Modifier.fillMaxWidth(),
+                            progress = { hoursProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = "Записано часов за $days из 14 дней" },
                         )
                     }
                 }
@@ -633,19 +669,18 @@ private fun WeekTab(
                         CommitButton("Дальше по маршруту") { viewModel.advance(attempt) }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
                         ) {
                             TonalButton(
                                 text = "К ответам",
                                 modifier = Modifier.weight(1f),
                                 onClick = { onTab(4) },
                             )
-                            OutlinedButton(
-                                onClick = { viewModel.repeatWeek(attempt) },
+                            OutlinedActionButton(
+                                text = "Повторить",
                                 modifier = Modifier.weight(1f),
-                            ) {
-                                Text("Повторить")
-                            }
+                                onClick = { viewModel.repeatWeek(attempt) },
+                            )
                         }
                         MetaText("Повторить неделю — это штатный режим.")
                     }

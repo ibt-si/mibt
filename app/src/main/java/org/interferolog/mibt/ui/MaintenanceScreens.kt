@@ -12,22 +12,19 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,12 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -55,6 +51,8 @@ import org.interferolog.mibt.navigation.IntakeRoute
 import org.interferolog.mibt.navigation.WeekRoute
 import org.interferolog.mibt.navigation.reveal
 import org.interferolog.mibt.reminder.hasNotificationPermission
+import org.interferolog.mibt.ui.icons.Symbols
+import org.interferolog.mibt.ui.theme.MibtSpacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -66,6 +64,7 @@ private const val MAINTENANCE_HISTORY_LIMIT = 10
 private fun formatDate(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormatter)
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MaintenanceScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKey>) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -78,82 +77,83 @@ fun MaintenanceScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKe
     ScreenColumn {
         SectionHeader("Четыре ритма")
         Field("Заметка к отметке ритма", note, { note = it }, singleLine = false)
-        SegmentedGroup(count = JournalCanon.rhythms.size) { index, shape ->
+        SegmentedGroup(count = JournalCanon.rhythms.size) { index, shapes ->
             val (rhythm, label) = JournalCanon.rhythms[index]
             val last = ui.maintenance.filter { it.rhythm == rhythm }.maxByOrNull { it.atMillis }
             val expanded = expandedRhythm == rhythm
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(scheme.surfaceContainerLow),
+            Surface(
+                shape = shapes.shape,
+                color = scheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                ListItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    supportingContent = {
-                        Text(
-                            if (last == null) "Записей пока нет"
-                            else buildString {
-                                append("Последняя отметка: ${formatDate(last.atMillis)}")
-                                if (last.note.isNotBlank()) append("\n${last.note}")
-                            },
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val iconRotation by animateFloatAsState(
-                                targetValue = if (expanded) 180f else 0f,
-                                animationSpec = motionScheme.defaultEffectsSpec<Float>(),
-                                label = "rhythm-history-chevron",
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        supportingContent = {
+                            Text(
+                                if (last == null) "Записей пока нет"
+                                else buildString {
+                                    append("Последняя отметка: ${formatDate(last.atMillis)}")
+                                    if (last.note.isNotBlank()) append("\n${last.note}")
+                                },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            IconButton(onClick = { expandedRhythm = if (expanded) null else rhythm }) {
-                                Icon(
-                                    imageVector = Icons.Filled.ExpandMore,
-                                    contentDescription = if (expanded) "Свернуть историю" else "История отметок",
-                                    modifier = Modifier.graphicsLayer { rotationZ = iconRotation },
+                        },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                val iconRotation by animateFloatAsState(
+                                    targetValue = if (expanded) 180f else 0f,
+                                    animationSpec = motionScheme.defaultEffectsSpec<Float>(),
+                                    label = "rhythm-history-chevron",
                                 )
-                            }
-                            TonalButton(
-                                text = "Отметить",
-                                enabled = ui.cycle != null,
-                            ) {
-                                viewModel.logMaintenance(rhythm, note)
-                            }
-                        }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = scheme.surfaceContainerLow),
-                    content = { Text(label, style = MaterialTheme.typography.bodyMedium) },
-                )
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = expandVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
-                        fadeIn(animationSpec = motionScheme.defaultEffectsSpec<Float>()),
-                    exit = shrinkVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
-                        fadeOut(animationSpec = motionScheme.defaultEffectsSpec<Float>()),
-                ) {
-                    val history = ui.maintenance.filter { it.rhythm == rhythm }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (history.isEmpty()) {
-                            MetaText("Записей пока нет.")
-                        } else {
-                            history.take(MAINTENANCE_HISTORY_LIMIT).forEach { entry ->
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    MetaText(formatDate(entry.atMillis))
-                                    Text(
-                                        entry.note.ifBlank { "Без заметки" },
-                                        style = MaterialTheme.typography.bodyMedium,
+                                IconButton(onClick = { expandedRhythm = if (expanded) null else rhythm }) {
+                                    Icon(
+                                        painter = painterResource(Symbols.ExpandMore),
+                                        contentDescription = if (expanded) "Свернуть историю" else "История отметок",
+                                        modifier = Modifier.graphicsLayer { rotationZ = iconRotation },
                                     )
                                 }
+                                TonalButton(
+                                    text = "Отметить",
+                                    enabled = ui.cycle != null,
+                                ) {
+                                    viewModel.logMaintenance(rhythm, note)
+                                }
                             }
-                            if (history.size > MAINTENANCE_HISTORY_LIMIT) {
-                                MetaText("Показаны последние $MAINTENANCE_HISTORY_LIMIT отметок.")
+                        },
+                        colors = ListItemDefaults.colors(containerColor = scheme.surfaceContainerLow),
+                        content = { Text(label, style = MaterialTheme.typography.bodyLarge) },
+                    )
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = expandVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
+                            fadeIn(animationSpec = motionScheme.defaultEffectsSpec<Float>()),
+                        exit = shrinkVertically(animationSpec = motionScheme.defaultSpatialSpec<IntSize>()) +
+                            fadeOut(animationSpec = motionScheme.defaultEffectsSpec<Float>()),
+                    ) {
+                        val history = ui.maintenance.filter { it.rhythm == rhythm }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = MibtSpacing.sm, vertical = MibtSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs),
+                        ) {
+                            if (history.isEmpty()) {
+                                MetaText("Записей пока нет.")
+                            } else {
+                                history.take(MAINTENANCE_HISTORY_LIMIT).forEach { entry ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xxs)) {
+                                        MetaText(formatDate(entry.atMillis))
+                                        Text(
+                                            entry.note.ifBlank { "Без заметки" },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
+                                if (history.size > MAINTENANCE_HISTORY_LIMIT) {
+                                    MetaText("Показаны последние $MAINTENANCE_HISTORY_LIMIT отметок.")
+                                }
                             }
                         }
                     }
@@ -162,7 +162,7 @@ fun MaintenanceScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKe
         }
 
         SectionHeader("Пять маркеров")
-        SegmentedGroup(count = JournalCanon.markers.size) { index, shape ->
+        SegmentedGroup(count = JournalCanon.markers.size) { index, shapes ->
             val label = JournalCanon.markers[index]
             val marker = index + 1
             val last = ui.markers.filter { it.marker == marker && it.marked }.maxByOrNull { it.atMillis }
@@ -170,50 +170,56 @@ fun MaintenanceScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKe
             val needsRepair = stale && ui.cycle?.status == "COMPLETED"
             val repairWeek = repairWeekForMarker(marker)
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape),
-            ) {
-                ListItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingContent = {
-                        Icon(
-                            if (last != null) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                            contentDescription = null,
-                            tint = if (needsRepair) scheme.error else if (last != null) scheme.primary else scheme.outline,
+            SegmentedListItem(
+                shapes = shapes,
+                modifier = Modifier.fillMaxWidth(),
+                leadingContent = {
+                    Icon(
+                        painterResource(if (last != null) Symbols.CheckCircleFilled else Symbols.RadioButtonUnchecked),
+                        contentDescription = null,
+                        tint = when {
+                            needsRepair -> scheme.onErrorContainer
+                            last != null -> scheme.primary
+                            else -> scheme.outline
+                        },
+                    )
+                },
+                supportingContent = {
+                    Column(verticalArrangement = Arrangement.spacedBy(MibtSpacing.xs)) {
+                        Text(
+                            if (last == null) "Не отмечен" else "Отмечен ${formatDate(last.atMillis)}",
                         )
-                    },
-                    supportingContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (needsRepair) {
                             Text(
-                                if (last == null) "Не отмечен" else "Отмечен ${formatDate(last.atMillis)}",
+                                "Не отмечен дольше двух недель. Адрес ремонта — неделя $repairWeek.",
+                                color = scheme.onErrorContainer,
                             )
-                            if (needsRepair) {
-                                Text(
-                                    "Не отмечен дольше двух недель. Адрес ремонта — неделя $repairWeek.",
-                                    color = scheme.error,
-                                )
-                                TonalButton("Открыть неделю $repairWeek") {
-                                    backStack.reveal(WeekRoute(repairWeek))
-                                }
+                            TonalButton("Открыть неделю $repairWeek") {
+                                backStack.reveal(WeekRoute(repairWeek))
                             }
                         }
-                    },
-                    trailingContent = {
-                        TonalButton(
-                            text = if (last == null) "Отметить" else "Обновить",
-                            enabled = ui.cycle != null,
-                        ) {
-                            viewModel.setMarker(marker, true)
-                        }
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = if (needsRepair) scheme.errorContainer else scheme.surfaceContainerLow,
-                    ),
-                    content = { Text(label, style = MaterialTheme.typography.bodyMedium) },
-                )
-            }
+                    }
+                },
+                trailingContent = {
+                    TonalButton(
+                        text = if (last == null) "Отметить" else "Обновить",
+                        enabled = ui.cycle != null,
+                    ) {
+                        viewModel.setMarker(marker, true)
+                    }
+                },
+                colors = if (needsRepair) {
+                    ListItemDefaults.segmentedColors(
+                        containerColor = scheme.errorContainer,
+                        contentColor = scheme.onErrorContainer,
+                        leadingContentColor = scheme.onErrorContainer,
+                        supportingContentColor = scheme.onErrorContainer,
+                    )
+                } else {
+                    ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainerLow)
+                },
+                content = { Text(label, style = MaterialTheme.typography.bodyLarge) },
+            )
         }
 
         SectionHeader("Три бесшумных напоминания")
@@ -229,11 +235,11 @@ fun MaintenanceScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKe
             TonalButton("Экспорт в Markdown", modifier = Modifier.fillMaxWidth()) {
                 backStack.reveal(ExportRoute)
             }
-            OutlinedButton(
-                onClick = { backStack.reveal(IntakeRoute) },
+            OutlinedActionButton(
+                text = "Пройти тест заново",
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Пройти тест заново")
+                backStack.reveal(IntakeRoute)
             }
         }
     }
@@ -244,14 +250,16 @@ fun ScriptsScreen() {
     ScreenColumn {
         MetaText("Реплики приведены дословно по главам книги.")
         JournalCanon.scripts.forEach { card ->
-            SectionCard(tone = if (card.quoted) CardTone.Primary else CardTone.Surface) {
+            SectionCard {
                 Text(card.title, style = MaterialTheme.typography.titleMedium)
                 card.intro?.let { MetaText(it) }
-                BodyText(card.body)
+                if (card.quoted) {
+                    AccentCallout(card.body)
+                } else {
+                    BodyText(card.body)
+                }
                 card.marker?.let { marker ->
-                    SectionCard(tone = CardTone.Tertiary) {
-                        BodyText(marker)
-                    }
+                    OutlinedNote(marker)
                 }
                 MetaText(card.where)
             }
