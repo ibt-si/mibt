@@ -185,11 +185,13 @@ fun Field(
     suffix: String? = null,
     supportingText: String? = null,
     isError: Boolean = false,
+    enabled: Boolean = true,
     imeAction: ImeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValue,
+        enabled = enabled,
         label = { Text(label) },
         suffix = suffix?.let { { Text(it) } },
         supportingText = supportingText?.let { { Text(it) } },
@@ -809,12 +811,27 @@ fun DatePickerField(
 }
 
 @Composable
-fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val textColor = if (enabled) {
+        LocalContentColor.current
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MibtLayout.minTouchTarget)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -824,8 +841,9 @@ fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Uni
                 .weight(1f)
                 .padding(end = MibtSpacing.sm),
             style = MaterialTheme.typography.bodyLarge,
+            color = textColor,
         )
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

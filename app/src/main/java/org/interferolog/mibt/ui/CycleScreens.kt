@@ -184,6 +184,7 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
     var clear by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var answerCodes by rememberSaveable { mutableStateOf(List(7) { "" }) }
     var submitted by remember { mutableStateOf(false) }
+    var cycleIdBeforeSubmit by remember { mutableStateOf<Long?>(null) }
     val started = rememberSaveable { System.currentTimeMillis() }
     var elapsed by remember { mutableLongStateOf(0L) }
 
@@ -194,7 +195,8 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
         }
     }
     LaunchedEffect(submitted, ui.cycle?.id) {
-        if (submitted && ui.cycle != null) onRecorded()
+        val currentId = ui.cycle?.id
+        if (submitted && currentId != null && currentId != cycleIdBeforeSubmit) onRecorded()
     }
 
     val answers = answerCodes.map { code -> Letter.entries.firstOrNull { it.name == code } }
@@ -302,10 +304,11 @@ fun IntakeScreen(viewModel: JournalViewModel, onRecorded: () -> Unit = {}) {
         if (!complete) {
             MetaText("Кнопка откроется, когда отмечены оба признака части 1 и один вариант в каждом из семи пунктов.")
         }
-        CommitButton("Записать маршрут", enabled = complete) {
+        CommitButton("Записать маршрут", enabled = complete && !submitted) {
             val moneyAnswer = money ?: return@CommitButton
             val clearAnswer = clear ?: return@CommitButton
             val letters = answers.map { it ?: return@CommitButton }
+            cycleIdBeforeSubmit = ui.cycle?.id
             submitted = true
             viewModel.submitIntake(moneyAnswer, clearAnswer, letters, elapsed)
         }
@@ -509,16 +512,19 @@ fun WeekScreen(viewModel: JournalViewModel, number: Int, backStack: NavBackStack
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val canon = JournalCanon.week(number)
     val attempt = ui.activeAttempt(number)
+    val displayAttemptId = attempt?.id ?: ui.attempts
+        .filter { it.weekNumber == number }
+        .maxByOrNull { it.attempt }?.id
     val tabs = listOf("Шаги", "Бланк", "Расчёт", "Готовность", "Калибровка")
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
-    var answers by remember(attempt?.id) {
-        mutableStateOf(calibrationAnswersFor(ui.calibration, attempt?.id))
+    var answers by remember(displayAttemptId) {
+        mutableStateOf(calibrationAnswersFor(ui.calibration, displayAttemptId))
     }
-    var answersEdited by remember(attempt?.id) { mutableStateOf(false) }
-    LaunchedEffect(attempt?.id, ui.calibration) {
+    var answersEdited by remember(displayAttemptId) { mutableStateOf(false) }
+    LaunchedEffect(displayAttemptId, ui.calibration) {
         if (!answersEdited) {
-            val loaded = calibrationAnswersFor(ui.calibration, attempt?.id)
+            val loaded = calibrationAnswersFor(ui.calibration, displayAttemptId)
             if (loaded.any { it.isNotBlank() }) {
                 answers = loaded
             }
@@ -638,7 +644,12 @@ private fun WeekTab(
                         label = "week3HolterProgress",
                     )
                     SectionCard {
-                        SwitchRow("На холтер выпал отпуск", ui.cycle?.vacation == true, viewModel::setVacation)
+                        SwitchRow(
+                            label = "На холтер выпал отпуск",
+                            checked = ui.cycle?.vacation == true,
+                            enabled = attempt != null,
+                            onCheckedChange = viewModel::setVacation,
+                        )
                         MetaText("Заполненных дней: $evenings. Порог: $threshold дней, готовность — 12 из 14 вечеров.")
                         LinearProgressIndicator(
                             progress = { holterProgress },
@@ -707,6 +718,7 @@ private fun WeekTab(
                                 attempt?.let { viewModel.saveCalibration(it.id, index, text) }
                             },
                             singleLine = false,
+                            enabled = attempt != null,
                         )
                     }
                 }

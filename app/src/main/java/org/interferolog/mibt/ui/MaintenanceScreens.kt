@@ -44,6 +44,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import org.interferolog.mibt.JournalViewModel
 import org.interferolog.mibt.content.JournalCanon
+import org.interferolog.mibt.data.JournalUi
 import org.interferolog.mibt.data.ReminderPlanEntity
 import org.interferolog.mibt.domain.repairWeekForMarker
 import org.interferolog.mibt.navigation.ExportRoute
@@ -60,6 +61,15 @@ import java.time.format.DateTimeFormatter
 
 private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private const val MAINTENANCE_HISTORY_LIMIT = 10
+private const val REPAIR_STALE_MILLIS = 14L * 24 * 60 * 60 * 1000
+
+internal fun markerNeedsRepair(ui: JournalUi, marker: Int, nowMillis: Long): Boolean {
+    val cycle = ui.cycle ?: return false
+    if (cycle.status != "COMPLETED") return false
+    val anchor = cycle.completedAt ?: cycle.startedAt
+    val last = ui.markers.filter { it.marker == marker && it.marked }.maxByOrNull { it.atMillis }
+    return nowMillis - (last?.atMillis ?: anchor) > REPAIR_STALE_MILLIS
+}
 
 private fun formatDate(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormatter)
@@ -70,7 +80,6 @@ fun MaintenanceScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKe
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     var note by remember { mutableStateOf("") }
     var expandedRhythm by remember { mutableStateOf<String?>(null) }
-    val anchor = ui.cycle?.completedAt ?: ui.cycle?.startedAt ?: System.currentTimeMillis()
     val scheme = MaterialTheme.colorScheme
     val motionScheme = MaterialTheme.motionScheme
 
@@ -166,8 +175,7 @@ fun MaintenanceScreen(viewModel: JournalViewModel, backStack: NavBackStack<NavKe
             val label = JournalCanon.markers[index]
             val marker = index + 1
             val last = ui.markers.filter { it.marker == marker && it.marked }.maxByOrNull { it.atMillis }
-            val stale = System.currentTimeMillis() - (last?.atMillis ?: anchor) > 14L * 24 * 60 * 60 * 1000
-            val needsRepair = stale && ui.cycle?.status == "COMPLETED"
+            val needsRepair = markerNeedsRepair(ui, marker, System.currentTimeMillis())
             val repairWeek = repairWeekForMarker(marker)
 
             SegmentedListItem(

@@ -94,6 +94,7 @@ import org.interferolog.mibt.JournalViewModel
 import org.interferolog.mibt.content.BlankCanon
 import org.interferolog.mibt.content.JournalCanon
 import org.interferolog.mibt.currentWeekNumber
+import org.interferolog.mibt.data.JournalUi
 import org.interferolog.mibt.moneyCurrency
 import org.interferolog.mibt.ui.CaptureScreen
 import org.interferolog.mibt.ui.ClusterScreen
@@ -495,14 +496,16 @@ fun MibtNav(viewModel: JournalViewModel, openToken: Int, openTarget: String?) {
                         },
                         entryProvider = entryProvider {
                             entry<HomeRoute> {
-                                when {
-                                    ui.cycle == null -> GuideScreen(onStartTest = { backStack.reveal(IntakeRoute) })
-                                    week == null -> MaintenanceScreen(viewModel, backStack)
-                                    else -> key(week) { WeekScreen(viewModel, week, backStack) }
+                                when (ui.homeDestination()) {
+                                    HomeDestination.GUIDE -> GuideScreen(onStartTest = { backStack.reveal(IntakeRoute) })
+                                    HomeDestination.MAINTENANCE -> MaintenanceScreen(viewModel, backStack)
+                                    HomeDestination.WEEK -> week?.let { currentWeek ->
+                                        key(currentWeek) { WeekScreen(viewModel, currentWeek, backStack) }
+                                    }
                                 }
                             }
                             entry<GuideRoute> {
-                                GuideScreen(onStartTest = if (ui.cycle == null) ({ backStack.reveal(IntakeRoute) }) else null)
+                                GuideScreen(onStartTest = if (ui.guideOffersTest()) ({ backStack.reveal(IntakeRoute) }) else null)
                             }
                             entry<IntakeRoute> {
                                 IntakeScreen(viewModel, onRecorded = { backStack.switchTopLevel(HomeRoute) })
@@ -698,3 +701,13 @@ private fun screenSubtitle(top: NavKey?, week: Int?, intake: Boolean, title: Str
     }
     return if (context == title) "Бортовой журнал" else context
 }
+
+internal enum class HomeDestination { GUIDE, MAINTENANCE, WEEK }
+
+internal fun JournalUi.homeDestination(): HomeDestination = when {
+    cycle == null -> HomeDestination.GUIDE
+    currentWeekNumber() == null -> HomeDestination.MAINTENANCE
+    else -> HomeDestination.WEEK
+}
+
+internal fun JournalUi.guideOffersTest(): Boolean = cycle == null

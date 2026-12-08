@@ -12,14 +12,17 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface JournalDao {
-    @Query("SELECT * FROM cycles WHERE status = 'ACTIVE' ORDER BY startedAt DESC LIMIT 1")
-    fun observeActiveCycle(): Flow<CycleEntity?>
-
-    @Query("SELECT * FROM cycles WHERE status = 'ACTIVE' ORDER BY startedAt DESC LIMIT 1")
+    @Query("SELECT * FROM cycles WHERE status = 'ACTIVE' ORDER BY startedAt DESC, id DESC LIMIT 1")
     suspend fun activeCycle(): CycleEntity?
 
-    @Query("SELECT * FROM cycles ORDER BY startedAt DESC LIMIT 1")
+    @Query("SELECT * FROM cycles ORDER BY startedAt DESC, id DESC LIMIT 1")
+    fun observeLatestCycle(): Flow<CycleEntity?>
+
+    @Query("SELECT * FROM cycles ORDER BY startedAt DESC, id DESC LIMIT 1")
     suspend fun latestCycle(): CycleEntity?
+
+    @Query("SELECT * FROM cycles WHERE id = :id")
+    suspend fun cycle(id: Long): CycleEntity?
 
     @Query("SELECT EXISTS(SELECT 1 FROM cycles WHERE fullCycleCompleted = 1)")
     suspend fun hasCompletedFullCycle(): Boolean
@@ -30,7 +33,7 @@ interface JournalDao {
     @Query("UPDATE cycles SET status = 'COMPLETED', completedAt = :at, fullCycleCompleted = :full WHERE id = :id")
     suspend fun completeCycle(id: Long, at: Long, full: Boolean)
 
-    @Query("UPDATE cycles SET vacation = :vacation WHERE id = :id")
+    @Query("UPDATE cycles SET vacation = :vacation WHERE id = :id AND status = 'ACTIVE'")
     suspend fun setVacation(id: Long, vacation: Boolean)
 
     @Insert
@@ -57,8 +60,12 @@ interface JournalDao {
     @Query("UPDATE week_attempts SET status = 'REPEATED' WHERE id = :id")
     suspend fun markRepeated(id: Long)
 
-    @Query("UPDATE week_attempts SET markerConfirmed = 1 WHERE id = :id")
-    suspend fun confirmMarker(id: Long)
+    @Query(
+        "UPDATE week_attempts SET markerConfirmed = 1 " +
+            "WHERE id = :id AND status = 'ACTIVE' " +
+            "AND cycleId IN (SELECT id FROM cycles WHERE status = 'ACTIVE')",
+    )
+    suspend fun confirmMarker(id: Long): Int
 
     @Query("UPDATE week_attempts SET status = 'COMPLETED', completedAt = :at WHERE id = :id")
     suspend fun completeAttempt(id: Long, at: Long)

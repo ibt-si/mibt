@@ -60,7 +60,7 @@ class JournalRepository(private val db: MibtDatabase) {
     private val dao = db.journal()
 
     fun observe(): Flow<JournalUi> = combine(
-        dao.observeActiveCycle(),
+        dao.observeLatestCycle(),
         dao.observeReminder(),
         dao.observeSettings(),
     ) { cycle, reminders, settings -> Triple(cycle, reminders, settings) }
@@ -208,6 +208,10 @@ class JournalRepository(private val db: MibtDatabase) {
 
     suspend fun saveCalibration(attemptId: Long, index: Int, text: String) {
         db.withTransaction {
+            val attempt = dao.attempt(attemptId) ?: return@withTransaction
+            if (attempt.status != "ACTIVE") return@withTransaction
+            val cycle = dao.cycle(attempt.cycleId) ?: return@withTransaction
+            if (cycle.status != "ACTIVE") return@withTransaction
             upsertCalibrationLocked(attemptId, index, text)
         }
     }
@@ -221,22 +225,26 @@ class JournalRepository(private val db: MibtDatabase) {
         }
     }
 
-    suspend fun confirmMarker(attemptId: Long) = dao.confirmMarker(attemptId)
+    suspend fun confirmMarker(attemptId: Long): Boolean = dao.confirmMarker(attemptId) > 0
 
-    suspend fun repeatWeek(attempt: WeekAttemptEntity, now: Long) {
+    suspend fun repeatWeek(attempt: WeekAttemptEntity, now: Long): Boolean =
         db.withTransaction {
-            dao.markRepeated(attempt.id)
+            val current = dao.attempt(attempt.id) ?: return@withTransaction false
+            if (current.status != "ACTIVE") return@withTransaction false
+            val cycle = dao.cycle(current.cycleId) ?: return@withTransaction false
+            if (cycle.status != "ACTIVE") return@withTransaction false
+            dao.markRepeated(current.id)
             dao.insertAttempt(
                 WeekAttemptEntity(
-                    cycleId = attempt.cycleId,
-                    weekNumber = attempt.weekNumber,
-                    attempt = attempt.attempt + 1,
+                    cycleId = current.cycleId,
+                    weekNumber = current.weekNumber,
+                    attempt = current.attempt + 1,
                     status = "ACTIVE",
                     startedAt = now,
                 ),
             )
+            true
         }
-    }
 
     suspend fun advance(
         cycle: CycleEntity,
@@ -245,8 +253,10 @@ class JournalRepository(private val db: MibtDatabase) {
         answers: List<String>? = null,
     ): AdvanceResult =
         db.withTransaction {
+            val freshCycle = dao.cycle(cycle.id) ?: return@withTransaction AdvanceResult.Blocked
+            if (freshCycle.status != "ACTIVE") return@withTransaction AdvanceResult.Blocked
             val current = dao.attempt(attempt.id) ?: return@withTransaction AdvanceResult.Blocked
-            if (current.status != "ACTIVE" || !current.markerConfirmed) {
+            if (current.cycleId != freshCycle.id || current.status != "ACTIVE" || !current.markerConfirmed) {
                 return@withTransaction AdvanceResult.Blocked
             }
             answers?.take(3)?.forEachIndexed { index, text ->
@@ -255,19 +265,19 @@ class JournalRepository(private val db: MibtDatabase) {
             val stored = dao.calibration(current.id)
             val written = (0..2).all { index -> stored.any { it.questionIndex == index && it.text.isNotBlank() } }
             if (!written) return@withTransaction AdvanceResult.Blocked
-            val order = cycle.weekOrder.split(",").mapNotNull { it.toIntOrNull() }
+            val order = freshCycle.weekOrder.split(",").mapNotNull { it.toIntOrNull() }
             val currentIndex = order.indexOf(current.weekNumber)
             if (currentIndex < 0) return@withTransaction AdvanceResult.Blocked
             dao.completeAttempt(current.id, now)
             val next = order.getOrNull(currentIndex + 1)
             if (next == null) {
-                val full = cycle.routeKind == "BASIC" || cycle.routeKind == "EMERGENCY" || cycle.fullCycleCompleted
-                dao.completeCycle(cycle.id, now, full)
+                val full = freshCycle.routeKind == "BASIC" || freshCycle.routeKind == "EMERGENCY" || freshCycle.fullCycleCompleted
+                dao.completeCycle(freshCycle.id, now, full)
                 AdvanceResult.CycleCompleted(current.weekNumber)
             } else {
                 dao.insertAttempt(
                     WeekAttemptEntity(
-                        cycleId = cycle.id,
+                        cycleId = freshCycle.id,
                         weekNumber = next,
                         attempt = 1,
                         status = "ACTIVE",
@@ -409,7 +419,7 @@ class JournalRepository(private val db: MibtDatabase) {
     suspend fun setVacation(cycleId: Long, vacation: Boolean) = dao.setVacation(cycleId, vacation)
 
     suspend fun snapshot(cycleId: Long): TelemetrySnapshot {
-        val cycle = dao.activeCycle()?.takeIf { it.id == cycleId } ?: dao.latestCycle()?.takeIf { it.id == cycleId }
+        val cycle = dao.cycle(cycleId)
         return TelemetrySnapshot(
             cycle = cycle,
             test = dao.latestTest(cycleId),

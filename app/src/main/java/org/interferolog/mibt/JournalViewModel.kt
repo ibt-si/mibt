@@ -81,15 +81,17 @@ class JournalViewModel(app: Application) : AndroidViewModel(app) {
 
     fun confirmMarker(attemptId: Long) {
         viewModelScope.launch {
-            repo.confirmMarker(attemptId)
-            _notice.value = "Маркер готовности подтверждён."
+            if (repo.confirmMarker(attemptId)) {
+                _notice.value = "Маркер готовности подтверждён."
+            }
         }
     }
 
     fun repeatWeek(attempt: WeekAttemptEntity) {
         viewModelScope.launch {
-            repo.repeatWeek(attempt, System.currentTimeMillis())
-            _notice.value = "Открыта повторная попытка недели."
+            if (repo.repeatWeek(attempt, System.currentTimeMillis())) {
+                _notice.value = "Открыта повторная попытка недели."
+            }
         }
     }
 
@@ -416,6 +418,7 @@ class JournalViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setVacation(vacation: Boolean) {
         val cycle = ui.value.cycle ?: return
+        if (cycle.status != "ACTIVE") return
         viewModelScope.launch { repo.setVacation(cycle.id, vacation) }
     }
 
@@ -441,6 +444,7 @@ fun JournalUi.moneyCurrency(): CurrencyChoice =
 
 fun JournalUi.activeAttempt(week: Int? = null): WeekAttemptEntity? {
     val cycle = cycle ?: return null
+    if (cycle.status != "ACTIVE") return null
     val order = cycle.weekOrder.split(",").mapNotNull { it.toIntOrNull() }
     val completed = attempts.filter { it.status == "COMPLETED" }.map { it.weekNumber }.toSet()
     val current = week ?: order.firstOrNull { it !in completed } ?: return null
@@ -449,6 +453,7 @@ fun JournalUi.activeAttempt(week: Int? = null): WeekAttemptEntity? {
 
 fun JournalUi.currentWeekNumber(): Int? {
     val cycle = cycle ?: return null
+    if (cycle.status != "ACTIVE") return null
     val order = cycle.weekOrder.split(",").mapNotNull { it.toIntOrNull() }
     val completed = attempts.filter { it.status == "COMPLETED" }.map { it.weekNumber }.toSet()
     return order.firstOrNull { it !in completed }
