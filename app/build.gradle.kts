@@ -30,8 +30,8 @@ android {
         applicationId = "org.interferolog.mibt"
         minSdk = 24
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.2.2"
+        versionCode = 7
+        versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
