@@ -53,6 +53,8 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Build static PWA bundle
+        env:
+          BASE_PATH: /mibt
         run: bun run build
 
       - name: Upload Pages artifact
