@@ -2,7 +2,9 @@ name: CodeQL
 
 # Advanced setup. Kotlin requires a build for CodeQL to extract source code,
 # so the sources are compiled with the Gradle wrapper between `init` and
-# `analyze`. GitHub-hosted runners already provide the Android SDK.
+# `analyze`. GitHub-hosted runners already provide the Android SDK. The web
+# app is TypeScript/JavaScript, which CodeQL extracts without a build, so it
+# is analyzed in a separate job with `build-mode: none`.
 
 on:
   push:
@@ -58,3 +60,38 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:java-kotlin"
+
+  analyze-web:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      # The JavaScript extractor invokes the TypeScript compiler, so it needs
+      # `node` on PATH even though no build is run.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          # queries: security-extended # uncomment to widen query coverage
+          config: |
+            paths:
+              - web
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:javascript-typescript"
