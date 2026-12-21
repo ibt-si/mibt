@@ -2,6 +2,7 @@
 #
 # Gradle dependencies and plugins are all declared in gradle/libs.versions.toml,
 # which Dependabot reads when the package ecosystem is configured at the repo root.
+# The web PWA lives in web/ and uses Bun (`package.json` + `bun.lock`).
 # GitHub Actions are pinned with `uses: owner/action@version`, so they are kept
 # up to date separately.
 
@@ -29,6 +30,34 @@ updates:
         patterns:
           - "org.jetbrains.kotlin*"
           - "com.google.devtools.ksp*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "bun"
+    directory: "/web"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    groups:
+      # Svelte, SvelteKit and the Vite plugin are released together.
+      svelte:
+        patterns:
+          - "svelte"
+          - "svelte-check"
+          - "@sveltejs/*"
+        update-types:
+          - "minor"
+          - "patch"
+      # Vite and Vitest share the same major line.
+      vite:
+        patterns:
+          - "vite"
+          - "vitest"
         update-types:
           - "minor"
           - "patch"
