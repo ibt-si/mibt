@@ -15,4 +15,4 @@ A copy of the GNU General Public License is included in this package as
 LICENSE.txt. If not, see <https://www.gnu.org/licenses/>.
 
 The Corresponding Source for this program is available at:
-https://github.com/ibt-si/fibt
+https://github.com/ibt-si/mibt
