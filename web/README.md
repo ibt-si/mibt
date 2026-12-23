@@ -4,6 +4,8 @@ Offline-first SvelteKit + Svelte 5 Progressive Web App port of the MiBT («Бо�
 
 ## Commands (Bun)
 
+TypeScript 7's checker API requires Node.js 22+ on `PATH`. Bun still installs packages and runs the scripts; those scripts execute under Node.
+
 Run from `web/`:
 
 ```bash
